@@ -259,7 +259,7 @@ const gAyah=(s,a)=>SURAH_FIRST[s]+a-1;
 function openQMus(st,items,idx,SM,onMark,onRange){
   injectFont();busy=true;
   let hide=false;try{hide=localStorage.getItem("hifz.qhide")==="1"}catch(_){}
-  let kind="forgot";const rev={},ext={};let sel=null,tjp=null; // tjp: a tajweed mistake waiting for its rule
+  let kind="forgot";const rev={},ext={};let sel=null,tjp=null,hintW=null; // tjp: a tajweed mistake waiting for its rule; hintW: the hidden word showing its first letter
   const old=new Map();for(const x of marksOf(st))if(!x.fixed&&!(x.src==="session"&&x.date===iso(today())))old.set(x.w,x.k);
   document.querySelectorAll(".qmus").forEach(x=>x.remove());
   const ov=document.createElement("div");ov.className="qmus";document.body.appendChild(ov);document.body.classList.add("qmus-on");
@@ -280,8 +280,9 @@ function openQMus(st,items,idx,SM,onMark,onRange){
       ${onRange?`<div class="qrng small">${sel!=null?`<b>Start: ${esc(SURAH_NAMES[AY_SURAH[sel]])} ${sel-SURAH_FIRST[AY_SURAH[sel]]+1}</b> · now tap the number of the ayah where he stopped <button type="button" class="link sm" id="qmSelX">cancel</button>`:`Read more or less? Tap the <b>ayah number</b> where he started, then the one where he stopped.`}</div>`:""}
       <div class="small">Mistakes here: <b>${n}</b>${ns?` · self-corrected ${ns}`:""} <span class="muted">· tap a word to mark, tap again to remove · faint = old mistakes</span></div></div>
       <div class="qmb2">${pages[0]>1?`<button type="button" class="sm qmext" id="qmPre">＋ Show the page before</button>`:""}<div class="mbox">${pages.map(p=>pageHTML(p,mm,null,st)).join("")}</div>${pages[pages.length-1]<604?`<button type="button" class="sm qmext" id="qmPost">＋ Show the page after</button>`:""}</div>
-      <div class="qmf qmf2"><div class="tmk">${TK.map(([k,l])=>`<button type="button" class="sm mk k-${k}${k===kind?" on":""}" data-qk="${k}">${l}</button>`).join("")}<label class="qhide"><input type="checkbox" id="qmHide" ${hide?"checked":""}> Hide text</label>${simToggleBtn()}</div><div class="qmfb"><button type="button" id="qmP" ${idx<=0?"disabled":""}>‹ Previous</button>${hide?`<button type="button" id="qmA">Next ayah</button>`:""}<button type="button" class="primary" id="qmN">${idx<items.length-1?"Next surah ›":"Finish ✓"}</button></div></div>`;
+      <div class="qmf qmf2"><div class="tmk">${TK.map(([k,l])=>`<button type="button" class="sm mk k-${k}${k===kind?" on":""}" data-qk="${k}">${l}</button>`).join("")}<label class="qhide"><input type="checkbox" id="qmHide" ${hide?"checked":""}> Hide text</label>${simToggleBtn()}</div><div class="qmfb"><button type="button" id="qmP" ${idx<=0?"disabled":""}>‹ Previous</button>${hide?`<button type="button" id="qmHint">First letter</button><button type="button" id="qmA">Next ayah</button>`:""}<button type="button" class="primary" id="qmN">${idx<items.length-1?"Next surah ›":"Finish ✓"}</button></div></div>`;
     ov.querySelectorAll(".mpage .w").forEach(sp=>{const w=Number(sp.dataset.w);if(!inRanges(R,w))sp.classList.add("out");else if(hide&&w>rev[idx])sp.classList.add("hid")});
+    if(hide&&hintW!=null){const sp=ov.querySelector(`.mpage .w[data-w="${hintW}"]`);if(sp&&sp.classList.contains("hid")){const t=sp.textContent,f=t.match(/^.[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF]*/u);sp.textContent=(f?f[0]:t.slice(0,1))+"…";sp.classList.remove("hid");sp.classList.add("hintw")}}
     ov.querySelectorAll(".mpage .ae").forEach(a=>{const p=a.previousElementSibling;if(p&&p.classList.contains("hid"))a.classList.add("hid");if(p&&p.classList.contains("out"))a.classList.add("out")});
     ov.querySelectorAll(".mpage .ae").forEach(a=>{const p=a.previousElementSibling;if(!p||!p.dataset.w)return;const g=wordAyah(Number(p.dataset.w));a.dataset.g=g;a.classList.add("tap");if(g===sel)a.classList.add("sel");else if(sel==null&&(g===g0||g===g1))a.classList.add("edge")});
     const pr=ov.querySelector("#qmPre");if(pr)pr.onclick=()=>{E.pre++;draw(false)};const po=ov.querySelector("#qmPost");if(po)po.onclick=()=>{E.post++;draw(false)};
@@ -290,16 +291,17 @@ function openQMus(st,items,idx,SM,onMark,onRange){
       if(sel==null){sel=g;draw(false);return}
       const rows=splitAyahs(sel,g);sel=null;const r=onRange(it,rows);if(r&&r.items&&r.items.length){items=r.items;idx=Math.max(0,r.idx)}draw(false)});
     ov.querySelector("#qmX").onclick=close;
-    ov.querySelector("#qmP").onclick=()=>{idx--;draw(true)};
-    ov.querySelector("#qmN").onclick=()=>{if(idx<items.length-1){idx++;draw(true)}else close()};
-    const qa=ov.querySelector("#qmA");if(qa)qa.onclick=()=>{const nx=R.flatMap(([a,b])=>a>rev[idx]?[a]:b>rev[idx]?[rev[idx]+1]:[])[0];if(nx==null)return;const p=wordPlace(nx);rev[idx]=ayEndWord(p.s,p.a);draw(false)};
+    ov.querySelector("#qmP").onclick=()=>{idx--;hintW=null;draw(true)};
+    ov.querySelector("#qmN").onclick=()=>{hintW=null;if(idx<items.length-1){idx++;draw(true)}else close()};
+    {const qh=ov.querySelector("#qmHint");if(qh)qh.onclick=()=>{const nx=R.flatMap(([a,b])=>a>rev[idx]?[a]:b>rev[idx]?[rev[idx]+1]:[])[0];if(nx==null)return;hintW=nx;draw(false)}}
+    const qa=ov.querySelector("#qmA");if(qa)qa.onclick=()=>{hintW=null;const nx=R.flatMap(([a,b])=>a>rev[idx]?[a]:b>rev[idx]?[rev[idx]+1]:[])[0];if(nx==null)return;const p=wordPlace(nx);rev[idx]=ayEndWord(p.s,p.a);draw(false)};
     ov.querySelector("#qmHide").onchange=e=>{hide=e.target.checked;try{localStorage.setItem("hifz.qhide",hide?"1":"0")}catch(_){}draw(false)};
     ov.querySelectorAll("[data-qk]").forEach(b=>b.onclick=()=>{kind=b.dataset.qk;draw(false)});
     const setTr=async r=>{if(!tjp||!r)return;const v=tjp.v;v.tr=r;tjp=null;draw(false);try{const id=v.id||await v.p;if(id)await db.doc("marks/"+id).update({tr:r})}catch(_){}};
     ov.querySelectorAll("[data-tjr]").forEach(b=>b.onclick=()=>setTr(b.dataset.tjr));
     {const o=ov.querySelector("#qmTjO");if(o)o.onchange=()=>setTr(o.value);const x=ov.querySelector("#qmTjX");if(x)x.onclick=()=>{tjp=null;draw(false)}}
     ov.querySelectorAll(".mpage .w").forEach(sp=>sp.onclick=async()=>{const w=Number(sp.dataset.w);if(!inRanges(R,w))return;
-      if(hide&&w>rev[idx]){rev[idx]=w;draw(false);return}
+      if(hide&&w>rev[idx]){rev[idx]=w;hintW=null;draw(false);return}
       const ex=SM.get(w);
       if(ex){if(tjp&&tjp.w===w)tjp=null;SM.delete(w);onMark(ex.part,ex.k,-1);draw(false);try{const id=ex.id||await ex.p;if(id)await db.doc("marks/"+id).delete()}catch(_){}return}
       rev[idx]=Math.max(rev[idx],w);const auto=kind==="tajweed"?tjAutoRule(w):"";const v={k:kind,part:it.part,id:null,t:Date.now(),tr:auto};SM.set(w,v);onMark(it.part,kind,1);

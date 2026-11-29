@@ -360,6 +360,37 @@ try {
     busy = false; render(true); o.once = !document.querySelector('.instnote'); return o;
   });
   ok('install as an app: manifest, icons and offline helper; Today offers it once', inst.link && inst.manifest && inst.icon && inst.sw && inst.quiet && inst.note && inst.prompted && inst.once, JSON.stringify(inst));
+  // class report after a move: each session counts in the group the student was in on that day
+  const mvRep = await page.evaluate(() => {
+    const st = students.find((x) => evs0(x)), a = st.cls, b = classes.find((c) => c.id !== a).id;
+    function evs0(x) { return events.some((e) => e.sid === x.id && e.type === 'session'); }
+    const mine = events.filter((e) => e.sid === st.id && e.type === 'session').map((e) => e.date).sort();
+    const cut = mine[Math.floor(mine.length / 2)], from = mine[0], to = mine[mine.length - 1];
+    const old = { cls: st.cls, moves: st.moves };
+    st.cls = b; st.moves = [{ date: cut, from: a, to: b, by: 'test', at: Date.now() }];
+    const dA = classData(classes.find((c) => c.id === a), from, to), dB = classData(classes.find((c) => c.id === b), from, to);
+    const pa = dA.per.find((p) => p.st.id === st.id), pb = dB.per.find((p) => p.st.id === st.id);
+    const before = mine.filter((d) => d < cut).length, after = mine.filter((d) => d >= cut).length;
+    const html = classReportHTML(classes.find((c) => c.id === a), from, to, dA, classFlags(dA.per));
+    st.cls = old.cls; if (old.moves === undefined) delete st.moves; else st.moves = old.moves;
+    return { before, after, inA: pa && pa.n, inB: pb && pb.n, out: !!(pa && pa.out), note: html.includes('moved to another group') };
+  });
+  ok('class report counts each session in the group the student was in that day', mvRep.before > 0 && mvRep.inA === mvRep.before && mvRep.inB === mvRep.after && mvRep.out && mvRep.note, JSON.stringify(mvRep));
+  // first-letter hint: with the text hidden, the teacher shows only the first letter of the next word
+  const hint = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+    try { localStorage.setItem('hifz.qhide', '1'); } catch (_) {}
+    busy = false; go({ name: 'session', id: 's2' }); render(true); await sleep(200);
+    document.querySelector('[data-qatt="present"]').click(); await sleep(150); document.getElementById('qMusAll').click(); await sleep(700);
+    const ov = document.querySelector('.qmus'); o.btn = !!ov.querySelector('#qmHint');
+    const nxt = [...ov.querySelectorAll('.mpage .w.hid')][0], full = nxt.textContent, w = nxt.dataset.w;
+    ov.querySelector('#qmHint').click(); await sleep(200);
+    const sp = document.querySelector(`.qmus .mpage .w[data-w="${w}"]`); o.hint = sp.classList.contains('hintw') && /…$/.test(sp.textContent) && sp.textContent.length < full.length + 1 && full.startsWith(sp.textContent.slice(0, 1));
+    document.querySelector('.qmus #qmA').click(); await sleep(200); o.cleared = !document.querySelector('.qmus .mpage .w.hintw');
+    document.querySelectorAll('.qmus').forEach((x) => x.remove()); document.body.classList.remove('qmus-on'); try { localStorage.setItem('hifz.qhide', '0'); } catch (_) {}
+    return o;
+  });
+  ok('first-letter hint shows only the first letter of the next hidden word, and clears on the next ayah', hint.btn && hint.hint && hint.cleared, JSON.stringify(hint));
   // the six next steps for similar verses
   const six = await page.evaluate(async () => {
     const wait = async (f) => { for (let i = 0; i < 40 && !f(); i++) await new Promise((r) => setTimeout(r, 100)); };
