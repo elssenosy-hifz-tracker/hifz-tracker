@@ -954,6 +954,7 @@ async function htmlToPdf(html){
     return await lib().set({margin:land?[6,6,6,6]:[10,10,12,10],image:{type:"jpeg",quality:0.95},html2canvas:{scale:2,backgroundColor:"#ffffff",windowWidth:Math.max(W,document.documentElement.clientWidth||0),scrollX:0,scrollY:0},jsPDF:{unit:"mm",format:"a4",orientation:land?"landscape":"portrait"},pagebreak:{mode:["css","legacy"],avoid:["tr",".pbox",".mbox","h2",".c",".wkb",".dcard",".stats",".hbox"]}}).from(host.querySelector(".pdfroot")).outputPdf("blob");
   }finally{host.remove();if(hd)document.documentElement.setAttribute("dir",hd);else document.documentElement.removeAttribute("dir");window.scrollTo(sx,sy)}}
 async function saveFile(name,html,msg){
+  if(typeof AR!=="undefined"&&AR&&name.endsWith(".html")&&typeof arDoc==="function")html=arDoc(html); // reports and certificates in Arabic too
   if(!downloads){if(msg)msg.textContent="Downloads are not available in this window.";return}
   if(name.endsWith(".html")){
     if(msg)msg.textContent="Making the PDF…";

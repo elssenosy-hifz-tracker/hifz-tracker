@@ -328,6 +328,25 @@ try {
     await db.doc('events/' + id).delete(); return o;
   });
   ok('families: weekly message in Arabic, weekly card picture, congratulations on the class screen', gf.ar && gf.en && gf.png && gf.cel, JSON.stringify(gf));
+  // reports and certificates downloaded in Arabic: every PDF page is translated and right to left
+  const pdfAr = await page.evaluate(async () => {
+    const docs = [], real = saveFile; saveFile = async (name, html) => { docs.push([name, arDoc(html)]); };
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), was = AR; AR = true;
+    const click = async (sels) => { for (const q of sels) { const b = document.querySelector(q); if (b) { b.click(); await sleep(900); } } };
+    const errsP = []; const V = async (vw, sels) => { try { busy = false; go(vw); render(true); await sleep(250); await click(sels); } catch (e) { errsP.push(vw.name + ': ' + e.message + ' ' + String(e.stack).split(String.fromCharCode(10)).slice(1, 3).join(' ')); } };
+    try {
+      await V({ name: 'report', id: 's1' }, ['#r_dl']); await V({ name: 'year', id: 's1' }, ['#yr_dl']); await V({ name: 'crep', id: 'c1' }, ['#cr_dl']);
+      await V({ name: 'mprint', id: 's1' }, ['#p_dl']); await V({ name: 'grading', cls: 'c1' }, ['#gr_dl']); await V({ name: 'week', id: 's1' }, ['#dl']);
+      await V({ name: 'wa', id: 's1' }, ['#pm_card']); await V({ name: 'star', cls: 'c1' }, ['[data-scert]']);
+      view.stab = 'progress'; await V({ name: 'student', id: 's1' }, ['#heartDl', '#heartDlM', '[data-jcert]']); view.stab = 'today';
+      try { docs.push(['khatm', arDoc(certificate(allStudents.find((x) => x.id === 's1'), 'Completion of the Quran', 'has memorized the whole Quran', iso(today())))]); docs.push(['juz', arDoc(juzCertificate(allStudents.find((x) => x.id === 's1'), { juz: 30, date: iso(today()), result: 'pass', mistakes: 0 }))]); } catch (e) { errsP.push('khatm: ' + e.message); }
+    } finally { saveFile = real; AR = was; if (arObs) { arObs.disconnect(); arObs = null; } document.documentElement.removeAttribute('dir'); document.documentElement.setAttribute('lang', 'en'); document.body.classList.remove('ar'); document.getElementById('app').setAttribute('dir', 'ltr'); AR_MEMO.clear(); busy = false; render(true); }
+    const left = {};
+    for (const [n, h] of docs) { const d = new DOMParser().parseFromString(h, 'text/html'); const w = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) { const pe = w.currentNode.parentElement; if (pe.closest('style,script,.mpage')) continue; const t = w.currentNode.nodeValue.trim(); let x = t; for (const nm of arNames()) x = x.split(nm).join(''); x = x.replace(/PDF|Hifz Tracker|Demo Quran School/g, ''); if (/[a-z]{3}/.test(x)) (left[n] = left[n] || []).push(t); } }
+    return { n: docs.length, rtl: docs.every(([, h]) => /<html[^>]*dir="rtl"/.test(h)), left, errsP };
+  });
+  ok('reports and certificates download in Arabic, right to left', pdfAr.n >= 10 && pdfAr.rtl && Object.keys(pdfAr.left).length === 0 && !pdfAr.errsP.length, JSON.stringify({ n: pdfAr.n, rtl: pdfAr.rtl, left: Object.fromEntries(Object.entries(pdfAr.left).map(([k, v]) => [k, v.slice(0, 3)])) }));
   // the six next steps for similar verses
   const six = await page.evaluate(async () => {
     const wait = async (f) => { for (let i = 0; i < 40 && !f(); i++) await new Promise((r) => setTimeout(r, 100)); };

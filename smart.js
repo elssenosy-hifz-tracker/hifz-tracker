@@ -247,7 +247,7 @@ function arSurah(r){if(!SURAH_RE){const ns=SURAH_NAMES.map((n,i)=>[n,i]).sort((a
   return r.replace(SURAH_RE,m=>SURAH_BY.get(m)||m)}
 // names typed by the school (students, teachers, groups, schools) may stay in Latin letters inside an Arabic text
 function arNames(){const S=typeof allStudents!=="undefined"?allStudents:[],T=typeof TEACHERS!=="undefined"?TEACHERS:[],C=typeof classes!=="undefined"?classes:[],K=typeof SCHOOLS!=="undefined"?SCHOOLS:[];
-  const k=S.length+"|"+T.length+"|"+C.length+"|"+K.length;if(k!==AR_NK){AR_NK=k;AR_NS=new Set([...S,...T,...C,...K].map(x=>String(x&&x.name||"").trim()).filter(Boolean));AR_NA=[...AR_NS].sort((a,b)=>b.length-a.length);AR_MEMO.clear()}return AR_NS}
+  let tn="";try{tn=typeof GRD==="function"?String(GRD().teacher||"").trim():""}catch(_){}const k=S.length+"|"+T.length+"|"+C.length+"|"+K.length+"|"+tn;if(k!==AR_NK){AR_NK=k;AR_NS=new Set([...S,...T,...C,...K].map(x=>String(x&&x.name||"").trim()).concat(tn?[tn]:[]).filter(Boolean));AR_NA=[...AR_NS].sort((a,b)=>b.length-a.length);AR_MEMO.clear()}return AR_NS}
 function arClean(r){let x=arRange(r);for(const n of arNames())x=x.split(n).join("");return !arLatin(x.replace(/https?:\S+|\S+@\S+/g,""))}
 // surah names become Arabic, except inside a name the school typed (a student called Yusuf keeps his name)
 const arRange=p=>{let x=String(p);const keep=[];for(const n of AR_NA)if(x.includes(n)){x=x.split(n).join("\u0001"+keep.length+"\u0002");keep.push(n)}
