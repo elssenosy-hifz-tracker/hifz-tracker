@@ -347,6 +347,19 @@ try {
     return { n: docs.length, rtl: docs.every(([, h]) => /<html[^>]*dir="rtl"/.test(h)), left, errsP };
   });
   ok('reports and certificates download in Arabic, right to left', pdfAr.n >= 10 && pdfAr.rtl && Object.keys(pdfAr.left).length === 0 && !pdfAr.errsP.length, JSON.stringify({ n: pdfAr.n, rtl: pdfAr.rtl, left: Object.fromEntries(Object.entries(pdfAr.left).map(([k, v]) => [k, v.slice(0, 3)])) }));
+  // install as an app: the page links a manifest with icons and a service worker; Today offers the install once
+  const inst = await page.evaluate(async () => {
+    const o = {}, m = document.querySelector('link[rel="manifest"]'); o.link = !!m;
+    const j = await (await fetch('/manifest.webmanifest')).json(); o.manifest = j.display === 'standalone' && j.icons.length >= 3 && j.start_url === '/';
+    o.icon = (await fetch('/icon-192.png')).ok && (await fetch('/icon-maskable-512.png')).ok; o.sw = /caches/.test(await (await fetch('/sw.js')).text());
+    try { localStorage.removeItem('hifz.installNote'); } catch (_) {}
+    busy = false; go({ name: 'today' }); render(true); o.quiet = !document.querySelector('.instnote'); // no install offer from the browser yet
+    const ev = new Event('beforeinstallprompt'); ev.prompt = () => { o.prompted = true; }; ev.userChoice = Promise.resolve({ outcome: 'accepted' });
+    window.dispatchEvent(ev); busy = false; render(true); o.note = !!document.querySelector('.instnote [data-inst="1"]');
+    document.querySelector('.instnote [data-inst="1"]').click(); await new Promise((r) => setTimeout(r, 100));
+    busy = false; render(true); o.once = !document.querySelector('.instnote'); return o;
+  });
+  ok('install as an app: manifest, icons and offline helper; Today offers it once', inst.link && inst.manifest && inst.icon && inst.sw && inst.quiet && inst.note && inst.prompted && inst.once, JSON.stringify(inst));
   // the six next steps for similar verses
   const six = await page.evaluate(async () => {
     const wait = async (f) => { for (let i = 0; i < 40 && !f(); i++) await new Promise((r) => setTimeout(r, 100)); };

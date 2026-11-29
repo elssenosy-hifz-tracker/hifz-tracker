@@ -13,7 +13,7 @@ Steps:
 
 Needs `npm ci` in firebase/ once. Deploys happen in GitHub Actions (see AGENTS.md), not from here.
 """
-import base64, glob, hashlib, os, subprocess, sys
+import base64, glob, hashlib, json, os, shutil, subprocess, sys
 
 DEMO = '--demo' in sys.argv[1:]
 R = os.path.dirname(os.path.abspath(__file__))
@@ -45,7 +45,20 @@ doc = doc.replace(start_old, start_new)
 open(os.path.join(PUB, 'favicon.svg'), 'w', encoding='utf8', newline='\n').write(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0D6B5E"/>'
     '<path d="M14 18c7-3 13-2 18 2v28c-5-4-11-5-18-2zM50 18c-7-3-13-2-18 2v28c5-4 11-5 18-2z" fill="#fff"/></svg>')
+# Install as an app: icons (made once from the favicon, kept in firebase/icons), the manifest and the service worker.
+for ic in glob.glob(os.path.join(R, 'firebase', 'icons', '*.png')):
+    shutil.copyfile(ic, os.path.join(PUB, os.path.basename(ic)))
+shutil.copyfile(os.path.join(R, 'firebase', 'sw.js'), os.path.join(PUB, 'sw.js'))
+open(os.path.join(PUB, 'manifest.webmanifest'), 'w', encoding='utf8', newline='\n').write(json.dumps({
+    'name': 'Hifz Tracker · متابعة الحفظ', 'short_name': 'متابعة الحفظ', 'start_url': '/', 'scope': '/', 'display': 'standalone',
+    'background_color': '#F5F7F5', 'theme_color': '#0D6B5E', 'dir': 'auto',
+    'icons': [{'src': '/icon-192.png', 'sizes': '192x192', 'type': 'image/png'},
+              {'src': '/icon-512.png', 'sizes': '512x512', 'type': 'image/png'},
+              {'src': '/icon-maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}]},
+    ensure_ascii=False, indent=1))
 head_tag = ('<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
+            '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png">'
+            '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="متابعة الحفظ">'
             '<meta name="description" content="Hifz Tracker: Quran memorisation classes, sessions, reviews and reports.">'
             '<meta name="theme-color" content="#0D6B5E">'
             '<script src="/%s"></script>' % fb_name)
