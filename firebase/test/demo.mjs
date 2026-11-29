@@ -328,6 +328,69 @@ try {
     await db.doc('events/' + id).delete(); return o;
   });
   ok('families: weekly message in Arabic, weekly card picture, congratulations on the class screen', gf.ar && gf.en && gf.png && gf.cel, JSON.stringify(gf));
+  // reports and certificates downloaded in Arabic: every PDF page is translated and right to left
+  const pdfAr = await page.evaluate(async () => {
+    const docs = [], real = saveFile; saveFile = async (name, html) => { docs.push([name, arDoc(html)]); };
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), was = AR; AR = true;
+    const click = async (sels) => { for (const q of sels) { const b = document.querySelector(q); if (b) { b.click(); await sleep(900); } } };
+    const errsP = []; const V = async (vw, sels) => { try { busy = false; go(vw); render(true); await sleep(250); await click(sels); } catch (e) { errsP.push(vw.name + ': ' + e.message + ' ' + String(e.stack).split(String.fromCharCode(10)).slice(1, 3).join(' ')); } };
+    try {
+      await V({ name: 'report', id: 's1' }, ['#r_dl']); await V({ name: 'year', id: 's1' }, ['#yr_dl']); await V({ name: 'crep', id: 'c1' }, ['#cr_dl']);
+      await V({ name: 'mprint', id: 's1' }, ['#p_dl']); await V({ name: 'grading', cls: 'c1' }, ['#gr_dl']); await V({ name: 'week', id: 's1' }, ['#dl']);
+      await V({ name: 'wa', id: 's1' }, ['#pm_card']); await V({ name: 'star', cls: 'c1' }, ['[data-scert]']);
+      view.stab = 'progress'; await V({ name: 'student', id: 's1' }, ['#heartDl', '#heartDlM', '[data-jcert]']); view.stab = 'today';
+      try { docs.push(['khatm', arDoc(certificate(allStudents.find((x) => x.id === 's1'), 'Completion of the Quran', 'has memorized the whole Quran', iso(today())))]); docs.push(['juz', arDoc(juzCertificate(allStudents.find((x) => x.id === 's1'), { juz: 30, date: iso(today()), result: 'pass', mistakes: 0 }))]); } catch (e) { errsP.push('khatm: ' + e.message); }
+    } finally { saveFile = real; AR = was; if (arObs) { arObs.disconnect(); arObs = null; } document.documentElement.removeAttribute('dir'); document.documentElement.setAttribute('lang', 'en'); document.body.classList.remove('ar'); document.getElementById('app').setAttribute('dir', 'ltr'); AR_MEMO.clear(); busy = false; render(true); }
+    const left = {};
+    for (const [n, h] of docs) { const d = new DOMParser().parseFromString(h, 'text/html'); const w = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) { const pe = w.currentNode.parentElement; if (pe.closest('style,script,.mpage')) continue; const t = w.currentNode.nodeValue.trim(); let x = t; for (const nm of arNames()) x = x.split(nm).join(''); x = x.replace(/PDF|Hifz Tracker|Demo Quran School/g, ''); if (/[a-z]{3}/.test(x)) (left[n] = left[n] || []).push(t); } }
+    return { n: docs.length, rtl: docs.every(([, h]) => /<html[^>]*dir="rtl"/.test(h)), left, errsP };
+  });
+  ok('reports and certificates download in Arabic, right to left', pdfAr.n >= 10 && pdfAr.rtl && Object.keys(pdfAr.left).length === 0 && !pdfAr.errsP.length, JSON.stringify({ n: pdfAr.n, rtl: pdfAr.rtl, left: Object.fromEntries(Object.entries(pdfAr.left).map(([k, v]) => [k, v.slice(0, 3)])) }));
+  // install as an app: the page links a manifest with icons and a service worker; Today offers the install once
+  const inst = await page.evaluate(async () => {
+    const o = {}, m = document.querySelector('link[rel="manifest"]'); o.link = !!m;
+    const j = await (await fetch('/manifest.webmanifest')).json(); o.manifest = j.display === 'standalone' && j.icons.length >= 3 && j.start_url === '/';
+    o.icon = (await fetch('/icon-192.png')).ok && (await fetch('/icon-maskable-512.png')).ok; o.sw = /caches/.test(await (await fetch('/sw.js')).text());
+    try { localStorage.removeItem('hifz.installNote'); } catch (_) {}
+    busy = false; go({ name: 'today' }); render(true); o.quiet = !document.querySelector('.instnote'); // no install offer from the browser yet
+    const ev = new Event('beforeinstallprompt'); ev.prompt = () => { o.prompted = true; }; ev.userChoice = Promise.resolve({ outcome: 'accepted' });
+    window.dispatchEvent(ev); busy = false; render(true); o.note = !!document.querySelector('.instnote [data-inst="1"]');
+    document.querySelector('.instnote [data-inst="1"]').click(); await new Promise((r) => setTimeout(r, 100));
+    busy = false; render(true); o.once = !document.querySelector('.instnote'); return o;
+  });
+  ok('install as an app: manifest, icons and offline helper; Today offers it once', inst.link && inst.manifest && inst.icon && inst.sw && inst.quiet && inst.note && inst.prompted && inst.once, JSON.stringify(inst));
+  // class report after a move: each session counts in the group the student was in on that day
+  const mvRep = await page.evaluate(() => {
+    const st = students.find((x) => evs0(x)), a = st.cls, b = classes.find((c) => c.id !== a).id;
+    function evs0(x) { return events.some((e) => e.sid === x.id && e.type === 'session'); }
+    const mine = events.filter((e) => e.sid === st.id && e.type === 'session').map((e) => e.date).sort();
+    const cut = mine[Math.floor(mine.length / 2)], from = mine[0], to = mine[mine.length - 1];
+    const old = { cls: st.cls, moves: st.moves };
+    st.cls = b; st.moves = [{ date: cut, from: a, to: b, by: 'test', at: Date.now() }];
+    const dA = classData(classes.find((c) => c.id === a), from, to), dB = classData(classes.find((c) => c.id === b), from, to);
+    const pa = dA.per.find((p) => p.st.id === st.id), pb = dB.per.find((p) => p.st.id === st.id);
+    const before = mine.filter((d) => d < cut).length, after = mine.filter((d) => d >= cut).length;
+    const html = classReportHTML(classes.find((c) => c.id === a), from, to, dA, classFlags(dA.per));
+    st.cls = old.cls; if (old.moves === undefined) delete st.moves; else st.moves = old.moves;
+    return { before, after, inA: pa && pa.n, inB: pb && pb.n, out: !!(pa && pa.out), note: html.includes('moved to another group') };
+  });
+  ok('class report counts each session in the group the student was in that day', mvRep.before > 0 && mvRep.inA === mvRep.before && mvRep.inB === mvRep.after && mvRep.out && mvRep.note, JSON.stringify(mvRep));
+  // first-letter hint: with the text hidden, the teacher shows only the first letter of the next word
+  const hint = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+    try { localStorage.setItem('hifz.qhide', '1'); } catch (_) {}
+    busy = false; go({ name: 'session', id: 's2' }); render(true); await sleep(200);
+    document.querySelector('[data-qatt="present"]').click(); await sleep(150); document.getElementById('qMusAll').click(); await sleep(700);
+    const ov = document.querySelector('.qmus'); o.btn = !!ov.querySelector('#qmHint');
+    const nxt = [...ov.querySelectorAll('.mpage .w.hid')][0], full = nxt.textContent, w = nxt.dataset.w;
+    ov.querySelector('#qmHint').click(); await sleep(200);
+    const sp = document.querySelector(`.qmus .mpage .w[data-w="${w}"]`); o.hint = sp.classList.contains('hintw') && /…$/.test(sp.textContent) && sp.textContent.length < full.length + 1 && full.startsWith(sp.textContent.slice(0, 1));
+    document.querySelector('.qmus #qmA').click(); await sleep(200); o.cleared = !document.querySelector('.qmus .mpage .w.hintw');
+    document.querySelectorAll('.qmus').forEach((x) => x.remove()); document.body.classList.remove('qmus-on'); try { localStorage.setItem('hifz.qhide', '0'); } catch (_) {}
+    return o;
+  });
+  ok('first-letter hint shows only the first letter of the next hidden word, and clears on the next ayah', hint.btn && hint.hint && hint.cleared, JSON.stringify(hint));
   // the six next steps for similar verses
   const six = await page.evaluate(async () => {
     const wait = async (f) => { for (let i = 0; i < 40 && !f(); i++) await new Promise((r) => setTimeout(r, 100)); };

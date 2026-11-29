@@ -1,7 +1,13 @@
 // ---------- class report: what a class memorized, reviewed and studied in a date range ----------
+// The group a student was in on a given day, from the moves kept on the student (a move counts from its own day).
+function clsAt(st,d){const L=(Array.isArray(st.moves)?st.moves:[]).filter(m=>m&&m.date).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.at||0)-(b.at||0));
+  const n=L.find(m=>m.date>d);return n?n.from:st.cls}
 function classData(c,from,to){
-  const kids=students.filter(s=>s.cls===c.id),ids=new Set(kids.map(s=>s.id)),last=to<iso(today())?to:iso(today());
-  const evs=events.filter(e=>ids.has(e.sid)&&e.date>=from&&e.date<=to);
+  // each record counts in the group the student was in on that day: a student moved away keeps their earlier sessions here,
+  // and a student moved in brings only the sessions recorded after the move
+  const byId=new Map(students.map(s=>[s.id,s])),last=to<iso(today())?to:iso(today());
+  const evs=events.filter(e=>e.date>=from&&e.date<=to&&byId.has(e.sid)&&clsAt(byId.get(e.sid),e.date)===c.id);
+  const kids=students.filter(s=>s.cls===c.id||evs.some(e=>e.sid===s.id)),ids=new Set(kids.map(s=>s.id));
   const ses=evs.filter(e=>e.type==="session");
   const mts=meetings.filter(m=>m.cls===c.id&&m.date>=from&&m.date<=to);
   // class days in the range: scheduled days up to today, plus any logged day
@@ -12,7 +18,7 @@ function classData(c,from,to){
   const per=kids.map(st=>{const m=ses.filter(e=>e.sid===st.id),att=m.filter(attended);
     const hl=m.reduce((t,e)=>t+(Number(e.hifzLines)||0),0),rl=m.reduce((t,e)=>t+revL(e),0),mist=m.reduce((t,e)=>t+(Number(e.hifzMist)||0)+(Number(e.revMist)||0),0);
     const pts=evs.filter(e=>e.sid===st.id).reduce((t,e)=>t+ptsOf(e),0);
-    return {st,n:m.length,att:att.length,late:m.filter(e=>e.att==="late").length,left:m.filter(e=>e.left).length,abs:m.filter(e=>e.att==="absent").length,exc:m.filter(e=>e.att==="excused").length,
+    return {st,out:st.cls!==c.id,n:m.length,att:att.length,late:m.filter(e=>e.att==="late").length,left:m.filter(e=>e.left).length,abs:m.filter(e=>e.att==="absent").length,exc:m.filter(e=>e.att==="excused").length,
       hp:hl/LINES,rp:rl/LINES,mist,rate:mist/Math.max(0.5,(hl+rl)/LINES),nr:m.filter(e=>e.hifzNR).length+m.filter(e=>e.revNR).length,
       tests:evs.filter(e=>e.sid===st.id&&e.type==="test"&&e.result==="pass").map(e=>e.juz),pts}});
   const held=dayList.filter(d=>{const m=mts.find(x=>x.date===d);return m?m.status!=="cancelled":ses.some(e=>e.date===d)}).length;
@@ -52,7 +58,7 @@ function classReportHTML(c,from,to,d,f,heartImg,chartImg){
   const actName=k=>(ACTIVITIES.find(a=>a[0]===k)||[0,k])[1];
   const sum=`<div class="stats"><div><b>${d.held}</b><span>classes held</span></div><div><b>${d.cancelled}</b><span>cancelled</span></div>${teachMins(d.mts)?`<div><b>${Math.floor(teachMins(d.mts)/60)}h ${teachMins(d.mts)%60}m</b><span>teaching time</span></div>`:""}<div><b>${d.attPct==null?"—":d.attPct+"%"}</b><span>attendance</span></div><div><b>${r1(d.hp)}</b><span>pages memorized</span></div><div><b>${r1(d.rp)}</b><span>pages reviewed</span></div><div><b>${d.hp+d.rp>0?r1(d.rate):"—"}</b><span>mistakes per page</span></div><div><b>${d.tests.length}</b><span>juz tests passed</span></div><div><b>${d.nr}</b><span>times not ready</span></div></div>
   ${d.tests.length?`<p class="small">Juz tests passed: ${d.tests.map(([n,j])=>`${esc(n)} (juz ${j})`).join(", ")}</p>`:""}`;
-  const rows=d.per.slice().sort((a,b)=>b.hp-a.hp||a.st.name.localeCompare(b.st.name)).map(p=>`<tr><td><b>${esc(p.st.name)}</b>${f.star===p.st.id?' <span title="Star of the period">⭐</span>':""}${f.need.has(p.st.id)?`<br><small style="color:#a6620b">Follow up: ${f.need.get(p.st.id).join(", ")}</small>`:""}</td><td>${p.att}/${p.n}${p.late?` (${p.late} late)`:""}${p.left?` (left early ${p.left})`:""}</td><td>${r1(p.hp)}</td><td>${r1(p.rp)}</td><td>${p.hp+p.rp>0?r1(p.rate):"—"}</td><td>${p.nr||"—"}</td><td>${p.tests.length?p.tests.map(j=>"juz "+j).join(", "):"—"}</td><td>${sgn(p.pts)}</td></tr>`).join("");
+  const rows=d.per.slice().sort((a,b)=>b.hp-a.hp||a.st.name.localeCompare(b.st.name)).map(p=>`<tr><td><b>${esc(p.st.name)}</b>${f.star===p.st.id?' <span title="Star of the period">⭐</span>':""}${p.out?`<br><small class="muted">moved to another group</small>`:""}${f.need.has(p.st.id)?`<br><small style="color:#a6620b">Follow up: ${f.need.get(p.st.id).join(", ")}</small>`:""}</td><td>${p.att}/${p.n}${p.late?` (${p.late} late)`:""}${p.left?` (left early ${p.left})`:""}</td><td>${r1(p.hp)}</td><td>${r1(p.rp)}</td><td>${p.hp+p.rp>0?r1(p.rate):"—"}</td><td>${p.nr||"—"}</td><td>${p.tests.length?p.tests.map(j=>"juz "+j).join(", "):"—"}</td><td>${sgn(p.pts)}</td></tr>`).join("");
   const table=`<div class="tbl"><table class="crt"><tr><th>Student</th><th>Present</th><th>Pages memorized</th><th>Pages reviewed</th><th>Mistakes / page</th><th>Not ready</th><th>Tests</th><th>Points</th></tr>${rows||'<tr><td colspan="8">No students in this class.</td></tr>'}</table></div>`;
   const empty=d.dayList.filter(day=>!d.mts.some(x=>x.date===day)&&!d.ses.some(e=>e.date===day));
   const diary=d.dayList.filter(day=>!empty.includes(day)).reverse().map(day=>{const m=d.mts.find(x=>x.date===day),es=d.ses.filter(e=>e.date===day);

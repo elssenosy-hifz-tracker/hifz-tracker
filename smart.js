@@ -57,7 +57,7 @@ function renderToday(el,sub,ta){
   const ses=sid=>events.filter(e=>e.type==="session"&&e.sid===sid&&e.date===iso(today())).sort((a,b)=>(b.t||0)-(a.t||0))[0];
   const line=e=>{if(!e)return "";const A={present:"On time",late:"Late",absent:"Absent",excused:"Excused"};const p=[A[e.att]||""];if(attended(e)){if(e.hifzNR)p.push("hifz not recited");else if(e.hifzText)p.push(e.hifzText);if(e.revNR)p.push("review not recited");else if(e.revType&&e.revType!=="none")p.push("review "+(e.revRows||[]).length+((e.revSkip||[]).length?" of "+((e.revRows||[]).length+(e.revSkip||[]).length):""))}return p.join(" · ")};
   const nx=list.find(s=>!doneToday(s.id));
-  el.innerHTML=`${subBanner()}${typeof adminDashHTML==="function"&&!view.cls?adminDashHTML():""}${starBanner()}${wsumBanner()}${view.cls&&mine.length>=2?backBtn("Today's classes",{name:"today"}):""}${!isToday?`<div class="banner info">No class today.${nextClassText()?" Next: "+esc(nextClassText())+".":""}</div>`:""}${tabs}
+  el.innerHTML=`${subBanner()}${typeof installNoteHTML==="function"?installNoteHTML():""}${typeof adminDashHTML==="function"&&!view.cls?adminDashHTML():""}${starBanner()}${wsumBanner()}${view.cls&&mine.length>=2?backBtn("Today's classes",{name:"today"}):""}${!isToday?`<div class="banner info">No class today.${nextClassText()?" Next: "+esc(nextClassText())+".":""}</div>`:""}${tabs}
    <div class="panel tnow" data-cid="${c.id}">
     <div class="head"><h2>${esc(c.name)}</h2><button type="button" class="link small" data-openc="${c.id}">Class log</button><span class="chip ${live&&live.id===c.id?"ok":"plain"}">${live&&live.id===c.id?"Now":esc(c.time||"")}${c.end?"–"+esc(c.end):""}</span></div>
     ${isToday?`<div class="actions">${classTimeChip(c,m)}${classTimeButtons(c,m)}</div>`:""}
@@ -86,7 +86,7 @@ function renderTodayPick(el,list,live){const d=iso(today()),n=nowMins(),adm=!SUB
     return `<button type="button" class="tpick ${r.now?"now":""} ${r.full?"full":""}" data-tcls="${c.id}"><span class="tp-h"><b><bdi>${esc(c.name)}</bdi></b>${chip}</span>
      <span class="small muted">${c.time?"🕒 "+esc(c.time)+(c.end?"–"+esc(c.end):""):""}${tn?" · "+esc(tn):""} · ${r.ss.length} ${r.ss.length===1?"student":"students"}</span>
      <span class="tprog"><span class="bar"><i style="width:${pct}%"></i></span><span class="small"><b>${r.done} of ${r.ss.length}</b> recorded</span></span><span class="tp-go">›</span></button>`};
-  el.innerHTML=`${subBanner()}${typeof adminDashHTML==="function"&&!view.cls?adminDashHTML():""}${starBanner()}${wsumBanner()}<p class="small muted lbl"><span>Today's classes</span> · ${list.length}</p><div class="tpicks">${rows.map(card).join("")}</div>${testsPanel()}`;
+  el.innerHTML=`${subBanner()}${typeof installNoteHTML==="function"?installNoteHTML():""}${typeof adminDashHTML==="function"&&!view.cls?adminDashHTML():""}${starBanner()}${wsumBanner()}<p class="small muted lbl"><span>Today's classes</span> · ${list.length}</p><div class="tpicks">${rows.map(card).join("")}</div>${testsPanel()}`;
   el.querySelectorAll("[data-tcls]").forEach(b=>b.onclick=()=>go({name:"today",cls:b.dataset.tcls}));wireTests(el)}
 function planShort(s){try{useOrder(s);const ends=plannedEnds(s);const wk=s.days.length;const e=ends.length?ends[Math.min(wk,ends.length)-1]:null;const t=e!=null?"Today: "+rangeText(s.pos,e):"";const cur=allStudents.find(x=>x.id===view.id);if(cur)useOrder(cur);return t}catch(_){return ""}}
 async function autoStartClass(st){try{const c=classes.find(x=>x.id===st.cls);if(!c||!classesToday().some(x=>x.id===c.id))return;const m=meetingOf(c.id,iso(today()));if(m&&(m.started||m.status==="cancelled"))return;const s=minsOf(c.time),n=nowMins();if(s!=null&&(n<s-30||n>(minsOf(c.end)||s+90)+30))return;await classSign(c.id,"start")}catch(_){}}
@@ -247,7 +247,7 @@ function arSurah(r){if(!SURAH_RE){const ns=SURAH_NAMES.map((n,i)=>[n,i]).sort((a
   return r.replace(SURAH_RE,m=>SURAH_BY.get(m)||m)}
 // names typed by the school (students, teachers, groups, schools) may stay in Latin letters inside an Arabic text
 function arNames(){const S=typeof allStudents!=="undefined"?allStudents:[],T=typeof TEACHERS!=="undefined"?TEACHERS:[],C=typeof classes!=="undefined"?classes:[],K=typeof SCHOOLS!=="undefined"?SCHOOLS:[];
-  const k=S.length+"|"+T.length+"|"+C.length+"|"+K.length;if(k!==AR_NK){AR_NK=k;AR_NS=new Set([...S,...T,...C,...K].map(x=>String(x&&x.name||"").trim()).filter(Boolean));AR_NA=[...AR_NS].sort((a,b)=>b.length-a.length);AR_MEMO.clear()}return AR_NS}
+  let tn="";try{tn=typeof GRD==="function"?String(GRD().teacher||"").trim():""}catch(_){}const k=S.length+"|"+T.length+"|"+C.length+"|"+K.length+"|"+tn;if(k!==AR_NK){AR_NK=k;AR_NS=new Set([...S,...T,...C,...K].map(x=>String(x&&x.name||"").trim()).concat(tn?[tn]:[]).filter(Boolean));AR_NA=[...AR_NS].sort((a,b)=>b.length-a.length);AR_MEMO.clear()}return AR_NS}
 function arClean(r){let x=arRange(r);for(const n of arNames())x=x.split(n).join("");return !arLatin(x.replace(/https?:\S+|\S+@\S+/g,""))}
 // surah names become Arabic, except inside a name the school typed (a student called Yusuf keeps his name)
 const arRange=p=>{let x=String(p);const keep=[];for(const n of AR_NA)if(x.includes(n)){x=x.split(n).join("\u0001"+keep.length+"\u0002");keep.push(n)}
