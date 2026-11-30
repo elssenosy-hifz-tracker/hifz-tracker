@@ -49,6 +49,7 @@ function quickSession(el,f,st,c){
    <div id="qWork">
    <div class="qcard" id="qHC"><div class="qh">2 · New hifz <span class="n">${esc(planH)}</span></div>
     <div class="qg q4"><button type="button" class="qb" data-qh="all" ${defEnd==null?"disabled":""}><i>✓</i>Recited all</button><button type="button" class="qb" data-qh="part" ${!ps.length?"disabled":""}><i>½</i>Part of it</button><button type="button" class="qb" data-qh="more" ${!ps.length?"disabled":""}><i>＋</i>More</button><button type="button" class="qb" data-qh="nr"><i>✕</i>Did not recite</button></div>
+    <div class="qtype qwhy" id="qWhy" hidden><span class="small muted">Why not recited?</span>${Object.entries(NR_WHY).map(([k,v])=>`<button type="button" class="qt" data-qwhy="${k}">${v}</button>`).join("")}</div>
     <button type="button" class="qxt" data-qx="qHC">✎ Mistakes and details</button>
     <div class="qwr qx"><button type="button" class="link sm" id="qWrite">✎ Write what he recited</button></div><div class="qcust" id="qCust" hidden></div>
     <button type="button" class="qb wide qrep qx" id="qRep"><i>↻</i><span class="qrt">Repeat next class</span><small class="qrs">Saves his mistakes, keeps the same portion for next class</small></button>
@@ -95,7 +96,9 @@ function quickSession(el,f,st,c){
     if(hs.value!=="custom"&&hs.value!==String(defEnd)){/* keep select valid */}
     hs.dispatchEvent(new Event("change"));busy=true;draw()};
   const setAtt=k=>{q.att=k;const r=f.querySelector(`input[name=att][value="${k}"]`);if(r){r.checked=true;r.dispatchEvent(new Event("change"))}draw()};
+  box.addEventListener("click",e=>{const b=e.target.closest("[data-qwhy]");if(!b)return;const s=f.querySelector("#s_nrwhy");if(s){s.value=b.dataset.qwhy;busy=true;draw()}});
   const draw=()=>{
+    {const w=box.querySelector("#qWhy"),s=f.querySelector("#s_nrwhy");if(w&&s){w.hidden=!(q.h==="nr"||rt.value==="nr");w.querySelectorAll("[data-qwhy]").forEach(b=>b.classList.toggle("on",b.dataset.qwhy===s.value))}}
     {const h=f.querySelector("#qHC"),r=f.querySelector("#qRC");if(h&&(q.hm>0||q.rep||q.h==="custom"))h.classList.add("qopen");if(r&&q.rm>0)r.classList.add("qopen");f.querySelectorAll("[data-qx]").forEach(b=>{const o=f.querySelector("#"+b.dataset.qx).classList.contains("qopen");b.textContent=o?"▴ Hide mistakes and details":"✎ Mistakes and details";b.setAttribute("aria-expanded",String(o))})}
     f.querySelectorAll("[data-qatt]").forEach(b=>{const on=b.dataset.qatt===q.att;b.className="qb"+(on?(q.att==="present"?" on":q.att==="late"?" onw":q.att==="absent"?" onb":" oni"):"")});
     f.querySelector("#qArr").hidden=q.att!=="late";

@@ -19,7 +19,7 @@ function classData(c,from,to){
     const hl=m.reduce((t,e)=>t+(Number(e.hifzLines)||0),0),rl=m.reduce((t,e)=>t+revL(e),0),mist=m.reduce((t,e)=>t+(Number(e.hifzMist)||0)+(Number(e.revMist)||0),0);
     const pts=evs.filter(e=>e.sid===st.id).reduce((t,e)=>t+ptsOf(e),0);
     return {st,out:st.cls!==c.id,n:m.length,att:att.length,late:m.filter(e=>e.att==="late").length,left:m.filter(e=>e.left).length,abs:m.filter(e=>e.att==="absent").length,exc:m.filter(e=>e.att==="excused").length,
-      hp:hl/LINES,rp:rl/LINES,mist,rate:mist/Math.max(0.5,(hl+rl)/LINES),nr:m.filter(e=>e.hifzNR).length+m.filter(e=>e.revNR).length,
+      hp:hl/LINES,rp:rl/LINES,mist,rate:mist/Math.max(0.5,(hl+rl)/LINES),nr:m.filter(e=>e.hifzNR&&nrBad(e)).length+m.filter(e=>e.revNR&&nrBad(e)).length,
       tests:evs.filter(e=>e.sid===st.id&&e.type==="test"&&e.result==="pass").map(e=>e.juz),pts}});
   const held=dayList.filter(d=>{const m=mts.find(x=>x.date===d);return m?m.status!=="cancelled":ses.some(e=>e.date===d)}).length;
   const cancelled=mts.filter(m=>m.status==="cancelled").length;

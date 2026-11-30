@@ -10,7 +10,7 @@ function moreInit(){if(!db)return;
 const STREAK_BADGES=[10,25,50,100];
 function streakOf(st){const ses=events.filter(e=>e.sid===st.id&&e.type==="session").sort((a,b)=>a.date.localeCompare(b.date)||((a.t||0)-(b.t||0)));
   let cur=0,best=0;const dots=[];
-  for(const e of ses){if(e.att==="excused")continue;let k;if(e.att==="absent"){k="gray";cur=0}else if(e.hifzNR||e.revNR){k="bad";cur=0}else{k="ok";cur++;if(cur>best)best=cur}dots.push(k)}
+  for(const e of ses){if(e.att==="excused")continue;let k;if(e.att==="absent"){k="gray";cur=0}else if((e.hifzNR||e.revNR)&&nrBad(e)){k="bad";cur=0}else if(e.hifzNR||e.revNR){continue}else{k="ok";cur++;if(cur>best)best=cur}dots.push(k)}
   return {cur,best,dots:dots.slice(-10),next:STREAK_BADGES.find(b=>b>cur)}}
 const streakChip=st=>{const s=streakOf(st);return `<span class="chip ${s.cur?"warn":"plain"}" title="Classes ready in a row">${FLAME} ${s.cur}</span>`};
 function streakPanel(st){const s=streakOf(st);if(!s.dots.length)return "";
@@ -54,9 +54,9 @@ function renderScreen(el,sub){const c=classes.find(x=>x.id===view.id);if(!c){vie
   el.innerHTML=`${backBtn("Class report",{name:"crep",id:c.id})}<div class="actions"><button id="scrFull" class="primary">Full screen</button></div>
   <div class="scr" id="scrBox"><div class="scrhead"><b>${esc(c.name)}</b><span>This week · ${fmtShort(from)} – ${fmtShort(to)}</span></div>${(()=>{const ids=new Set(kids.map(s=>s.id)),w0=iso(addDays(today(),-6)),P=events.filter(e=>e.type==="test"&&e.result==="pass"&&ids.has(e.sid)&&e.date>=w0).sort((a,b)=>b.date.localeCompare(a.date));
     return P.map(e=>{const s=kids.find(k=>k.id===e.sid);return `<div class="scrcel" data-noar>🎉 ${AR?`مبروك! ${esc(s.name)} أتمّ الجزء ${e.juz}`:`Well done! ${esc(s.name)} completed juz ${e.juz}`}</div>`}).join("")})()}${challengeCard(c,true)}
-  <div class="scrgrid"><div><h4>Points this week</h4>${top.length?top.map((x,i)=>`<div class="lb"><span class="rk">${i+1}</span><span class="nm">${esc(x.st.name)}${flameChip(x.st)}</span><span class="lbar"><i style="width:${Math.max(0,x.p)/max*100}%"></i></span><b>${x.p}</b></div>`).join(""):'<p>No students yet.</p>'}
+  <div class="scrgrid">${c.adult||c.hideRank?"":`<div><h4>Points this week</h4>${top.length?top.map((x,i)=>`<div class="lb"><span class="rk">${i+1}</span><span class="nm">${esc(x.st.name)}${flameChip(x.st)}</span><span class="lbar"><i style="width:${Math.max(0,x.p)/max*100}%"></i></span><b>${x.p}</b></div>`).join(""):'<p>No students yet.</p>'}
   ${star?`<div class="star">★ Star of the week: <b>${esc(star.st.name)}</b></div>`:""}
-  ${stk&&stk.s>0?`<div class="star stk">${FLAME} Longest ready streak: <b>${esc(stk.st.name)}</b> · ${stk.s} classes</div>`:""}</div>
+  ${stk&&stk.s>0?`<div class="star stk">${FLAME} Longest ready streak: <b>${esc(stk.st.name)}</b> · ${stk.s} classes</div>`:""}</div>`}
   <div class="hc"><h4>Class heart</h4><canvas id="scrHeart" style="width:100%;max-width:520px;border-radius:10px"></canvas><p>${hv.full!=null?"":""}${(()=>{let n=0;for(let s=0;s<114;s++)if(hv.col[s]&&hv.col[s]!==null)n++;return n})()} surahs memorized by someone in the class</p></div></div></div>`;
   wireBack(el);const cv=el.querySelector("#scrHeart");heartFont().then(()=>heartDraw(cv,hv,Math.min(3000,Math.max(600,cv.parentElement.clientWidth*(window.devicePixelRatio||1)*1.5))));
   el.querySelector("#scrFull").onclick=()=>{const b=el.querySelector("#scrBox");try{(b.requestFullscreen||b.webkitRequestFullscreen).call(b)}catch(e){}}}
