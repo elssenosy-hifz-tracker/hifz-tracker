@@ -88,7 +88,7 @@ function renderTodayPick(el,list,live){const d=iso(today()),n=nowMins(),adm=!SUB
      <span class="tprog"><span class="bar"><i style="width:${pct}%"></i></span><span class="small"><b>${r.done} of ${r.ss.length}</b> recorded</span></span><span class="tp-go">›</span></button>`};
   el.innerHTML=`${subBanner()}${typeof installNoteHTML==="function"?installNoteHTML():""}${typeof adminDashHTML==="function"&&!view.cls?adminDashHTML():""}${starBanner()}${wsumBanner()}<p class="small muted lbl"><span>Today's classes</span> · ${list.length}</p><div class="tpicks">${rows.map(card).join("")}</div>${testsPanel()}`;
   el.querySelectorAll("[data-tcls]").forEach(b=>b.onclick=()=>go({name:"today",cls:b.dataset.tcls}));wireTests(el)}
-function planShort(s){try{useOrder(s);const ends=plannedEnds(s);const wk=s.days.length;const e=ends.length?ends[Math.min(wk,ends.length)-1]:null;const t=e!=null?"Today: "+rangeText(s.pos,e):"";const cur=allStudents.find(x=>x.id===view.id);if(cur)useOrder(cur);return t}catch(_){return ""}}
+function planShort(s){try{useOrder(s);const ends=plannedEnds(s);const wk=s.days.length;const lt=lightEnd(s);const e=lt!=null?lt:ends.length?ends[Math.min(wk,ends.length)-1]:null;const t=e!=null?"Today: "+rangeText(s.pos,e):"";const cur=allStudents.find(x=>x.id===view.id);if(cur)useOrder(cur);return t}catch(_){return ""}}
 async function autoStartClass(st){try{const c=classes.find(x=>x.id===st.cls);if(!c||!classesToday().some(x=>x.id===c.id))return;const m=meetingOf(c.id,iso(today()));if(m&&(m.started||m.status==="cancelled"))return;const s=minsOf(c.time),n=nowMins();if(s!=null&&(n<s-30||n>(minsOf(c.end)||s+90)+30))return;await classSign(c.id,"start")}catch(_){}}
 
 // ---------- 5. amount suggestion ----------
@@ -168,7 +168,7 @@ function journeyHTML(st){useOrder(st);
 function journeyPanel(st){return `<details class="panel jpanel"><summary><h3>Hifz journey map</h3><span class="small muted">tap to open</span></summary>${journeyHTML(st)}</details>`}
 
 // ---------- 8. star of the month ----------
-function starOf(cid,ym){const list=classOrder(cid);const evs=events.filter(e=>String(e.date).slice(0,7)===ym);
+function starOf(cid,ym){if(typeof adultCls==="function"&&adultCls(cid))return [];const list=classOrder(cid);const evs=events.filter(e=>String(e.date).slice(0,7)===ym);
   const sc=list.map(st=>{const mine=evs.filter(e=>e.sid===st.id);const days=new Set(mine.filter(e=>e.type==="session"&&attended(e)).map(e=>e.date)).size;const pts=mine.reduce((t,e)=>t+ptsOf(e),0);const lines=mine.filter(e=>e.type==="session").reduce((t,e)=>t+(e.hifzLines||0),0);return {st,pts,days,lines,score:pts+days*2}}).filter(x=>x.days>0).sort((a,b)=>b.score-a.score||b.lines-a.lines);
   return sc}
 const ymLabel=ym=>{const [y,m]=ym.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString(LOC(),{month:"long",year:"numeric"})};
