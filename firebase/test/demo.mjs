@@ -360,6 +360,30 @@ try {
     busy = false; render(true); o.once = !document.querySelector('.instnote'); return o;
   });
   ok('install as an app: manifest, icons and offline helper; Today offers it once', inst.link && inst.manifest && inst.icon && inst.sw && inst.quiet && inst.note && inst.prompted && inst.once, JSON.stringify(inst));
+  // an earlier day with a later record: the planned portion is refused, the teacher picks the surahs recited
+  const back = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+    const hz = (x) => events.filter((e) => e.sid === x.id && e.type === 'session' && e.hifzLines > 0);
+    const st = students.find((x) => hz(x).length >= 2 && Number(x.pos) > 2), ds = hz(st).map((e) => e.date).sort();
+    busy = false; go({ name: 'session', id: st.id }); render(true); await sleep(200);
+    const f = document.getElementById('sForm'), hs = f.querySelector('#s_hifz'), n0 = events.length, p0 = st.pos;
+    f.querySelector('#s_date').value = ds[0]; const opt = [...hs.options].find((o) => Number(o.value) > 0); hs.value = opt.value; hs.dispatchEvent(new Event('change'));
+    f.querySelector('input[name=att][value=present]').checked = true;
+    f.requestSubmit(); await sleep(300);
+    o.msg = /Choose the surahs recited/.test(f.querySelector('#s_msg').textContent); o.same = events.length === n0 && (students.find((x) => x.id === st.id).pos === p0);
+    f.querySelector('#pickS').click(); await sleep(100); o.custom = hs.value === 'custom';
+    busy = false; go({ name: 'list' }); render(true);
+    // restore: an older copy of the student keeps their latest recorded place
+    const cur = allStudents.find((x) => x.id === st.id), { id, ...doc } = cur, last = hz(st).sort((x, y) => y.date.localeCompare(x.date))[0], had = last.to;
+    last.to = Number(cur.pos) + 3; const mx = last.to; // a session that reached past the current place: the restore stops at where the student is now
+    const pack = { data: { students: { [st.id]: { ...doc, pos: 0 } }, events: {} } }, kept = restoreKeepPos(pack);
+    o.kept = kept.length === 1 && Math.abs(pack.data.students[st.id].pos - Math.min(mx, cur.pos)) < 0.01 && pack.data.students[st.id].posLog.slice(-1)[0].why === 'restore';
+    const pack2 = { data: { students: { [st.id]: { ...doc, pos: 0, order: doc.order === 'fatiha' ? 'nas' : 'fatiha' } }, events: {} } };
+    o.otherOrder = restoreKeepPos(pack2).length === 0 && pack2.data.students[st.id].pos === 0;
+    if (had === undefined) delete last.to; else last.to = had;
+    return o;
+  });
+  ok('an earlier-day session asks for the surahs recited; a restore keeps students at their latest recorded place', back.msg && back.same && back.custom && back.kept && back.otherOrder, JSON.stringify(back));
   // class report after a move: each session counts in the group the student was in on that day
   const mvRep = await page.evaluate(() => {
     const st = students.find((x) => evs0(x)), a = st.cls, b = classes.find((c) => c.id !== a).id;

@@ -195,6 +195,17 @@ function backupPanel(){const last=(settings.main||{}).lastBackup;
     <details><summary class="small">Restore from a backup file</summary>
       <p class="small muted">Puts every record from the file back. Records added after the backup stay as they are; records in the file replace the current ones with the same id.</p>
       <div class="actions"><input type="file" id="rsFile" accept=".json,application/json"><button id="rsBtn" disabled>Restore</button><span class="small muted" id="rs_msg"></span></div></details></div>`}
+// Restoring an older backup must not move a student back behind sessions recorded after it (they would get the same portion again).
+// When the hifz order is unchanged, the position becomes the furthest place a kept record reached, never past where the student is now.
+function restoreKeepPos(pack){const S=pack.data.students||{},E=pack.data.events||{},kept=[];
+  const evs=new Map(events.map(e=>[e.id,e]));for(const[id,e]of Object.entries(E))evs.set(id,{...e,id});
+  const pv=x=>JSON.stringify((Array.isArray(x.prevS)?x.prevS:[]).map(Number).sort((a,b)=>a-b));
+  const same=(a,b)=>String(a.order||"")===String(b.order||"")&&Number(a.startS||0)===Number(b.startS||0)&&pv(a)===pv(b);
+  for(const[id,d]of Object.entries(S)){const cur=allStudents.find(s=>s.id===id);if(!cur||!d||!same(cur,d))continue;
+    let mx=-1;for(const e of evs.values())if(e.sid===id&&e.type==="session"&&e.to!=null&&!e.noAdvance&&!e.hifzRepeat)mx=Math.max(mx,Number(e.to)||0);
+    const p=Number(d.pos)||0,t=Math.min(mx,Number(cur.pos)||0);
+    if(t>p+0.01){S[id]={...d,pos:t,posLog:[...(Array.isArray(d.posLog)?d.posLog:[]).slice(-19),{at:Date.now(),from:p,to:t,why:"restore"}]};kept.push(cur.name)}}
+  return kept}
 function wireBackup(el){
   const m=el.querySelector("#x_msg");
   el.querySelector("#xlsBtn").onclick=()=>saveFile(`hifz-backup-${iso(today())}.xls`,backupXls(),m);
@@ -207,9 +218,9 @@ function wireBackup(el){
   b.onclick=async()=>{if(!pack)return;if(b.dataset.confirm!=="1"){b.dataset.confirm="1";b.textContent="Tap again to restore";return}
     if(!allReady()){rm.textContent="Still loading all records. Wait a few seconds and try again.";return}
     if(downloads&&!b.dataset.safe){rm.textContent="First saving a safety copy of the current data…";try{await downloads.save({filename:`hifz-before-restore-${iso(today())}.json`,data:new Blob([backupJson()],{type:"application/json"})});b.dataset.safe="1"}catch(e){rm.textContent="The safety copy was not saved, so nothing was restored. Allow the download and tap Restore again.";b.dataset.confirm="";b.textContent="Restore";return}}
-    b.disabled=true;let done=0,fail=0;const all=BK_COLLS.flatMap(c=>Object.entries(pack.data[c]||{}).map(([id,d])=>[c,id,d]));
+    b.disabled=true;let done=0,fail=0;const kept=restoreKeepPos(pack),all=BK_COLLS.flatMap(c=>Object.entries(pack.data[c]||{}).map(([id,d])=>[c,id,d]));
     for(const[c,id,d]of all){try{await db.doc(c+"/"+id).set(d);done++}catch(e){fail++}if((done+fail)%20===0)rm.textContent=`Restoring… ${done+fail} of ${all.length}`}
-    rm.textContent=fail?`Restored ${done} items; ${fail} could not be written.`:`Restored all ${done} items.`;bkFlash=rm.textContent;b.textContent="Restore";b.dataset.confirm="";busy=false}}
+    rm.textContent=(fail?`Restored ${done} items; ${fail} could not be written.`:`Restored all ${done} items.`)+(kept.length?` ${kept.length} students kept their latest place, because they have newer sessions.`:"");bkFlash=rm.textContent;b.textContent="Restore";b.dataset.confirm="";busy=false}}
 
 // ----- 6. archive -----
 async function setArchived(st,on){try{if(on)await db.doc("students/"+st.id).update({archived:iso(today())});else{const{id,archived,...rest}=allStudents.find(s=>s.id===st.id)||st;await db.doc("students/"+st.id).set(rest)}}catch(e){}}
