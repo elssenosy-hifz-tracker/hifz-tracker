@@ -28,7 +28,7 @@ function classData(c,from,to){
   return {kids,evs,ses,mts,dayList,per,held,cancelled,hp:tot("hp"),rp:tot("rp"),mist:tot("mist"),nr:tot("nr"),
     attPct:nSes?Math.round(nAtt/nSes*100):null,rate:tot("mist")/Math.max(0.5,tot("hp")+tot("rp")),tests:per.flatMap(p=>p.tests.map(j=>[p.st.name,j]))}}
 // flags: star of the period (most points, then most pages) and who needs follow-up
-function classFlags(per){const g=GRD();const star=per.filter(p=>p.n).slice().sort((a,b)=>b.pts-a.pts||b.hp-a.hp)[0];
+function classFlags(per){const g=GRD();const star=per.filter(p=>p.n&&!adultSt(p.st.id)).slice().sort((a,b)=>b.pts-a.pts||b.hp-a.hp)[0];
   const need=new Map();for(const p of per){const r=[];if(p.abs>=2)r.push(`${p.abs} absences`);if(p.nr>=2)r.push(`not ready ${p.nr} times`);if(p.hp+p.rp>0&&p.rate>g.p)r.push(`${Math.round(p.rate*10)/10} mistakes per page`);if(!p.n)r.push("no sessions recorded");if(r.length)need.set(p.st.id,r)}
   return {star:star&&star.pts>0?star.st.id:null,need}}
 // class heart: darker = more students memorized the surah; blue band = completed by someone in the period

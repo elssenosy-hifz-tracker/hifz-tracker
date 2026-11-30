@@ -77,7 +77,8 @@ export function sampleData() {
       const d = new Date(); d.setDate(d.getDate() - k);
       if (!days.includes(d.getDay())) continue;
       const r = (id.charCodeAt(1) * 7 + k * 13) % 10; // deterministic variety
-      const att = r === 0 ? 'absent' : r === 1 ? 'late' : 'present';
+      // Zakariya has been away for the last 9 days: his first session back starts lighter (half a portion)
+      const att = (id === 's5' && k <= 9) || r === 0 ? 'absent' : r === 1 ? 'late' : 'present';
       data.events[`e${e++}`] = att === 'absent'
         ? { sid: id, type: 'session', date: iso(d), att }
         : {

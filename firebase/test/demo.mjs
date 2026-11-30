@@ -360,6 +360,34 @@ try {
     busy = false; render(true); o.once = !document.querySelector('.instnote'); return o;
   });
   ok('install as an app: manifest, icons and offline helper; Today offers it once', inst.link && inst.manifest && inst.icon && inst.sw && inst.quiet && inst.note && inst.prompted && inst.once, JSON.stringify(inst));
+  // back after an absence: the first session back starts lighter; adult class: no badges, stars or rankings
+  const ab = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, cut = iso(addDays(today(), -9)), saved = [];
+    const awayAll = (st) => { for (const e of events) if (e.sid === st.id && e.type === 'session' && e.date >= cut) { saved.push([e, e.att]); e.att = 'absent'; } };
+    const undo = () => { for (const [e, a] of saved.splice(0)) e.att = a; };
+    let st = null;
+    for (const s of students) { if (!events.some((e) => e.sid === s.id && e.type === 'session' && e.date < cut && attended(e))) continue; awayAll(s); if (awayDays(s, today()) >= 7 && lightEnd(s) != null) { st = s; break; } undo(); }
+    o.found = !!st;
+    if (st) {
+      busy = false; go({ name: 'student', id: st.id }); render(true); await sleep(150); o.studentBanner = !!document.querySelector('.awayb');
+      busy = false; go({ name: 'session', id: st.id }); render(true); await sleep(250);
+      const hs = document.querySelector('#s_hifz'); o.formBanner = !!document.querySelector('#sForm .awayb');
+      o.light = hs.options[hs.selectedIndex].textContent.startsWith('Lighter start') && Math.abs(Number(hs.value) - lightEnd(st)) < 0.01;
+      undo();
+    }
+    busy = false; go({ name: 'list' }); render(true);
+    const c = classes.find((x) => students.some((s) => s.cls === x.id)), kid = students.find((s) => s.cls === c.id), was = c.adult;
+    c.adult = true;
+    busy = false; go({ name: 'student', id: kid.id }); render(true); await sleep(150);
+    o.noPoints = pointsPanel(kid) === '' && !document.body.innerText.includes('Points and badges'); // innerText: the app's own script text is not counted
+    o.noBoard = boardPanel(c) === '' && starOf(c.id, prevYm()).length === 0;
+    if (was === undefined) delete c.adult; else c.adult = was;
+    o.back = pointsPanel(kid) !== '';
+    busy = false; go({ name: 'classes' }); render(true); await sleep(150); o.box = !!document.querySelector('.cadult');
+    busy = false; go({ name: 'list' }); render(true);
+    return o;
+  });
+  ok('back after an absence starts lighter; an adult class has no badges, stars or rankings', ab.found && ab.studentBanner && ab.formBanner && ab.light && ab.noPoints && ab.noBoard && ab.back && ab.box, JSON.stringify(ab));
   // an earlier day with a later record: the planned portion is refused, the teacher picks the surahs recited
   const back = await page.evaluate(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
