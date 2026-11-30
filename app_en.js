@@ -631,6 +631,9 @@ function renderSession(el,sub,st){
       if(d.att==="late"){d.arr=f.querySelector("#s_arr").value||""}
       if(attended(d)){const hwv=f.querySelector("input[name=hw]:checked").value;if(hwv!=="")d.hw=hwv==="1";const bh=[...f.querySelectorAll("[data-beh]:checked")].map(c=>c.dataset.beh);if(bh.length)d.beh=bh}
       if(attended(d)){
+        if(Number(hs.value)>0&&events.some(e=>e.type==="session"&&e.sid===st.id&&e.date>date&&(e.to!=null||e.hifzLines>0)&&!e.noAdvance&&!(dup&&e.id===dup.id))){
+          msg.innerHTML=`<span class="oddw"><b>Choose the surahs recited.</b> There is a later record, so the planned portion is not what was recited on this day. <button type="button" class="sm" id="pickS">Choose surahs</button></span>`;
+          msg.querySelector("#pickS").onclick=()=>{hs.value="custom";busy=true;hs.dispatchEvent(new Event("change"))};return}
         d.from=st.pos;let any;
         if(hs.value==="custom"){
           if(!hRows.length){msg.textContent="Add the surahs recited, or pick a planned portion.";return}
