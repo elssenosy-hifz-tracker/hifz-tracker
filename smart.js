@@ -117,7 +117,7 @@ function wireSugg(el,st){const s=amountSuggestion(st);if(!s)return;
 function weekData(cid,endIso){const end=parse(endIso),start=addDays(end,-6),si=iso(start);
   const list=classOrder(cid);const evs=events.filter(e=>e.date>=si&&e.date<=endIso);
   const rows=list.map(st=>{const ses=evs.filter(e=>e.sid===st.id&&e.type==="session");const byDay=new Map();ses.forEach(e=>{const o=byDay.get(e.date);if(!o||(e.t||0)>(o.t||0))byDay.set(e.date,e)});const ds=[...byDay.values()];
-    const att=ds.filter(attended).length,abs=ds.filter(e=>e.att==="absent").length,nr=ds.filter(e=>e.hifzNR||e.revNR).length;
+    const att=ds.filter(attended).length,abs=ds.filter(e=>e.att==="absent").length,nr=ds.filter(e=>(e.hifzNR||e.revNR)&&nrBad(e)).length;
     const lines=ds.reduce((t,e)=>t+(e.hifzLines||0),0),mist=ds.reduce((t,e)=>t+(e.hifzMist||0),0);
     const pts=evs.filter(e=>e.sid===st.id).reduce((t,e)=>t+ptsOf(e),0);
     return {st,att,abs,nr,lines,mist,pts,days:ds.length,sugg:amountSuggestion(st)}});
@@ -168,8 +168,9 @@ function journeyHTML(st){useOrder(st);
 function journeyPanel(st){return `<details class="panel jpanel"><summary><h3>Hifz journey map</h3><span class="small muted">tap to open</span></summary>${journeyHTML(st)}</details>`}
 
 // ---------- 8. star of the month ----------
+const STAR2_FROM="2026-12";const starScore=(pts,days,ym)=>ym>=STAR2_FROM?pts:pts+days*2;
 function starOf(cid,ym){if(typeof adultCls==="function"&&adultCls(cid))return [];const list=classOrder(cid);const evs=events.filter(e=>String(e.date).slice(0,7)===ym);
-  const sc=list.map(st=>{const mine=evs.filter(e=>e.sid===st.id);const days=new Set(mine.filter(e=>e.type==="session"&&attended(e)).map(e=>e.date)).size;const pts=mine.reduce((t,e)=>t+ptsOf(e),0);const lines=mine.filter(e=>e.type==="session").reduce((t,e)=>t+(e.hifzLines||0),0);return {st,pts,days,lines,score:pts+days*2}}).filter(x=>x.days>0).sort((a,b)=>b.score-a.score||b.lines-a.lines);
+  const sc=list.map(st=>{const mine=evs.filter(e=>e.sid===st.id);const days=new Set(mine.filter(e=>e.type==="session"&&attended(e)).map(e=>e.date)).size;const pts=mine.reduce((t,e)=>t+ptsOf(e),0);const lines=mine.filter(e=>e.type==="session").reduce((t,e)=>t+(e.hifzLines||0),0);return {st,pts,days,lines,score:starScore(pts,days,ym)}}).filter(x=>x.days>0).sort((a,b)=>b.score-a.score||b.lines-a.lines);
   return sc}
 const ymLabel=ym=>{const [y,m]=ym.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString(LOC(),{month:"long",year:"numeric"})};
 function prevYm(){const d=today();return iso(new Date(d.getFullYear(),d.getMonth()-1,1)).slice(0,7)}

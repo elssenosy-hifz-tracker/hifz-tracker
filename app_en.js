@@ -136,13 +136,19 @@ const gBand=g=>{g=gradeEn(g);return g==="Excellent"?0:g==="Very good"||g==="Good
 // Adult class (set on the Classes page): no points panel, badges, levels, rankings or star of the month. Progress and reports stay.
 const adultCls=id=>{const c=classes.find(c=>c.id===id);return !!(c&&c.adult)};
 const adultSt=sid=>{const st=allStudents.find(s=>s.id===sid);return !!(st&&adultCls(st.cls))};
-const noNegFor=sid=>{const st=allStudents.find(s=>s.id===sid);const c=st&&classes.find(c=>c.id===st.cls);return !!(c&&c.noNeg)};
-function ptsBreak(e){const p=PTS(),o=[],nn=noNegFor(e.sid),add=(k,l)=>{if(p[k]&&!(nn&&p[k]<0))o.push([l,p[k]])};
+// "No minus points" counts from the day it was ticked (noNegFrom); periods when it was on before are kept in noNegPast.
+// A class ticked before this existed has no noNegFrom, so it keeps applying to all its records as before.
+const noNegFor=(sid,date)=>{const st=allStudents.find(s=>s.id===sid);const c=st&&classes.find(c=>c.id===st.cls);if(!c)return false;const d=date||iso(today());
+  if(c.noNeg&&(!c.noNegFrom||d>=c.noNegFrom))return true;return (Array.isArray(c.noNegPast)?c.noNegPast:[]).some(x=>x&&d>=(x.from||"")&&d<=(x.to||""))};
+// "Did not recite": the minus is for "not prepared" only (and for older records with no reason)
+const NR_WHY={prep:"Not prepared",time:"No time in class",ill:"Unwell or excused"};
+const nrBad=e=>!e.nrWhy||e.nrWhy==="prep";
+function ptsBreak(e){const p=PTS(),o=[],nn=noNegFor(e.sid,e.date),add=(k,l)=>{if(p[k]&&!(nn&&p[k]<0))o.push([l,p[k]])};
   if(e.type==="session"){if(e.att==="present")add("onTime","On time");else if(e.att==="late")add("late","Late");else if(e.att==="absent")add("absent","Absent");
     if(attended(e)){if(e.hw===true)add("homework","Homework done");else if(e.hw===false)add("hwNot","Homework not done");
       const byG=e.date>=PTS_GRADE_FROM;if(e.hifzLines>0){const m=e.hifzMist||0,b=byG?gBand(e.hifzGrade):null;if(b!=null)add(["hifz0","hifz12","hifz3"][b],["Hifz, excellent","Hifz, very good or good","Hifz, pass or repeat"][b]);else m===0?add("hifz0","Hifz, no mistakes"):m<=2?add("hifz12","Hifz, 1–2 mistakes"):add("hifz3","Hifz, 3+ mistakes")}
       if(e.revType&&e.revType!=="none"&&!(e.pv>=2&&!(e.revRows||[]).length)){const m=e.revMist||0,b=byG?gBand(e.revGrade):null;if(b!=null)add(["rev0","rev13","rev4"][b],["Review, excellent","Review, very good or good","Review, pass or repeat"][b]);else m===0?add("rev0","Review, no mistakes"):m<=3?add("rev13","Review, 1–3 mistakes"):add("rev4","Review, 4+ mistakes")}
-      if(e.hifzNR)add("hifzNR","Hifz not ready");if(e.revNR)add("revNR","Review not ready");
+      if(e.hifzNR&&nrBad(e))add("hifzNR","Hifz not ready");if(e.revNR&&nrBad(e))add("revNR","Review not ready");
       for(const b of e.beh||[]){const d=BEH.find(x=>x[0]===b);if(d)add("b_"+b,d[1])}}}
   if(e.type==="test"&&e.result==="pass")add("juzTest","Juz test passed");
   if(e.type==="monthly"){const L=(e.places||[]).length;if(L&&e.score===L)add("monthly5","Monthly test, all correct");else if(L&&e.score===L-1)add("monthly4","Monthly test, one wrong")}
@@ -462,7 +468,7 @@ function evBody(e){
     if(e.hw!=null)t+=` <span class="chip ${e.hw?"ok":"bad"}">Homework ${e.hw?"done":"not done"}</span>`;
     if((e.beh||[]).length)t+=` ${e.beh.map(b=>{const d=BEH.find(x=>x[0]===b);return d?`<span class="chip ${d[2]==="good"?"ok":"warn"}">${d[1]}</span>`:""}).join(" ")}`;
     if(attended(e)){
-      if(e.hifzNR)t+=` <span class="chip warn">Hifz: not ready</span>`;if(e.revNR)t+=` <span class="chip warn">Review: not ready</span>`;
+      if(e.hifzNR)t+=nrBad(e)?` <span class="chip warn">Hifz: not ready</span>`:` <span class="chip">Hifz: not recited · ${esc(NR_WHY[e.nrWhy]||"")}</span>`;if(e.revNR)t+=nrBad(e)?` <span class="chip warn">Review: not ready</span>`:` <span class="chip">Review: not recited · ${esc(NR_WHY[e.nrWhy]||"")}</span>`;
       if(e.hifzRepeat)t+=` <span class="chip warn">↻ Repeat next class</span> <b>Hifz:</b> ${esc(hifzShown(e))} · ${e.hifzMist||0} ${e.hifzMist===1?"mistake":"mistakes"}${esc(mkText(e.hifzMk))}`;
       if(e.hifzLines>0)t+=` <b>Hifz:</b> ${esc(hifzShown(e))} · ${e.hifzMist||0} ${e.hifzMist===1?"mistake":"mistakes"}${esc(mkText(e.hifzMk))}${e.hifzGrade?" · "+esc(gradeEn(e.hifzGrade)):""}${e.hifzStop==="stuck"?' <span class="chip warn">Could not continue</span>':e.hifzStop==="time"?' <span class="chip plain">Stopped: time</span>':""}`;
       if(e.revType&&e.revType!=="none")t+=`<br><b>Review (${esc(REV[e.revType]||e.revType)}):</b> ${esc(revShown(e))} · ${e.revMist||0} ${e.revMist===1?"mistake":"mistakes"}${esc(mkText(e.revMk))}${e.revGrade?" · "+esc(gradeEn(e.revGrade)):""}`;
@@ -556,6 +562,7 @@ function renderSession(el,sub,st){
       <div class="seg">${Object.entries(ATT).map(([k,v],i)=>`<label><input type="radio" name="att" value="${k}" ${(exToday?exToday.att===k:i===0)?"checked":""}> ${v[1]}</label>`).join("")}</div>
       <div class="fields" id="f_arr"><label>Arrived at<input type="time" id="s_arr" value="${esc(exToday&&exToday.arr||"")}"></label><span class="small muted" id="s_latemsg"></span></div><div class="fields" id="f_left"><label>Left early at (leave empty if stayed)<input type="time" id="s_left" value="${esc(exToday&&exToday.left||"")}"></label><label>Reason for leaving early<input id="s_leftw" value="${esc(exToday&&exToday.leftWhy||"")}" placeholder="e.g. doctor's appointment"></label></div>
       <div id="f_work">
+        <label id="nrWhyL" hidden>Why not recited?<select id="s_nrwhy">${Object.entries(NR_WHY).map(([k,v])=>`<option value="${k}" ${dup&&dup.nrWhy===k?"selected":""}>${v}</option>`).join("")}</select></label>
         <h3 class="sec">New hifz <button type="button" class="sm nrbtn" data-nrb="s_hifz">Did not recite</button></h3>
         <div class="fields">
           <label>Recited<select id="s_hifz"><option value="0">Nothing new</option><option value="nr">Not ready (did not recite)</option>${light!=null?`<option value="${light}" selected>Lighter start, half a portion: ${rangeText(st.pos,light)}</option>`:""}${ends.map((e,i)=>`<option value="${e}" ${light==null&&i===Math.min(wk,ends.length)-1?"selected":""}>${i+1===1?"1 day's portion":`${i+1} days' portions`}: ${rangeText(st.pos,e)}</option>`).join("")}<option value="custom">Other: choose surahs…</option></select></label>
@@ -601,6 +608,7 @@ function renderSession(el,sub,st){
   const f=el.querySelector("#sForm");trackForm(f);wireMic(f);
   const dA=f.querySelector("#dupAdd");if(dA)dA.onclick=()=>{busy=false;go({...view,addMore:true})};
   const typ=f.querySelector("#s_type"),rt=f.querySelector("#s_rt"),hs=f.querySelector("#s_hifz");
+  {const nrw=()=>{const l=f.querySelector("#nrWhyL");if(l)l.hidden=!(hs.value==="nr"||rt.value==="nr")};hs.addEventListener("change",nrw);rt.addEventListener("change",nrw);setTimeout(nrw,0)}
   const hRows=[],rRows=[],allS=SEQ_SURAHS.slice();
   const sumTo=(sel,cond)=>(m,n)=>{const i=f.querySelector(sel);if(!i)return;if(n&&cond()){i.value=m;i.readOnly=true;i.title="Sum of the mistakes per surah"}else i.readOnly=false};
   const hR=wireRows(f,"h_rows",hRows,allS,sumTo("#s_hm",()=>hs.value==="custom")),rR=wireRows(f,"r_rows",rRows,allS,sumTo("#s_rm",()=>rt.value!=="none"),true);
@@ -625,7 +633,7 @@ function renderSession(el,sub,st){
     f.querySelector("#s_hint").textContent=hints[t]||"";showPts()};
   const draft=()=>{const att=f.querySelector("input[name=att]:checked").value,hwv=f.querySelector("input[name=hw]:checked").value,hsv=hs.value;
     const hm=Number(f.querySelector("#s_hm").value)||0,hl=hsv==="custom"?hRows.length:Number(hsv)>0;
-    return {type:"session",att,hw:hwv===""?undefined:hwv==="1",hifzLines:hl?1:0,hifzMist:hm,hifzNR:hsv==="nr",revNR:rt.value==="nr",revType:rt.value==="nr"?"none":rt.value,revMist:Number(f.querySelector("#s_rm").value)||0,beh:[...f.querySelectorAll("[data-beh]:checked")].map(c=>c.dataset.beh)}};
+    return {type:"session",att,hw:hwv===""?undefined:hwv==="1",hifzLines:hl?1:0,hifzMist:hm,hifzNR:hsv==="nr",revNR:rt.value==="nr",nrWhy:(f.querySelector("#s_nrwhy")||{}).value||"prep",revType:rt.value==="nr"?"none":rt.value,revMist:Number(f.querySelector("#s_rm").value)||0,beh:[...f.querySelectorAll("[data-beh]:checked")].map(c=>c.dataset.beh)}};
   const showPts=()=>{const el2=f.querySelector("#s_pts");if(typ.value!=="session"){el2.textContent="";return}const d=draft(),n=ptsOf(d);el2.innerHTML=`<b>Points for this session: ${sgn(n)}</b>${ptsBreak(d).length?"<br>"+esc(breakText(d)):""}`};
   f.addEventListener("input",showPts);f.addEventListener("change",showPts);f.querySelector("#s_arr").addEventListener("change",sync);
   f.querySelectorAll("input[name=att]").forEach(r=>r.onchange=sync);typ.onchange=sync;sync();
@@ -657,7 +665,7 @@ function renderSession(el,sub,st){
           if(cur>st.pos+0.01){newPos=cur;d.to=cur}
         }else{const e=Number(hs.value);
           d.hifzLines=e>0?Math.round((e-st.pos)*100)/100:0;d.hifzText=e>0?rangeText(st.pos,e):"";any=e>0;if(e>0){newPos=e;d.to=e}}
-        d.hifzMist=hs.value==="nr"?0:Number(f.querySelector("#s_hm").value)||0;d.hifzGrade=any?f.querySelector("#s_hg").value:"";if(hs.value==="nr")d.hifzNR=true;
+        d.hifzMist=hs.value==="nr"?0:Number(f.querySelector("#s_hm").value)||0;d.hifzGrade=any?f.querySelector("#s_hg").value:"";if(hs.value==="nr")d.hifzNR=true;if(hs.value==="nr"||rt.value==="nr")d.nrWhy=f.querySelector("#s_nrwhy").value||"prep";
         const rv=rt.value==="nr"?"none":rt.value;if(rt.value==="nr")d.revNR=true;
         const rLive=rRows.filter(r=>!r.skip&&!r.buddy),rSkip=rRows.filter(r=>r.skip);d.revType=rv;if(rv!=="none"&&rLive.length)d.revRows=rLive.map(({skip,added,buddy,...r})=>r);if(rv!=="none"&&rSkip.length)d.revSkip=rSkip.map(({skip,m,buddy,added,...r})=>r);d.revText=rv==="none"?"":rowsText(rLive);d.revMist=rv==="none"?0:Number(f.querySelector("#s_rm").value)||0;d.revGrade=rv==="none"||!rLive.length?"":f.querySelector("#s_rg").value;if(rv!=="none"&&!rLive.length)d.revMist=0;{const bd=rRows.filter(r=>r.buddy&&!r.skip);if(bd.length)d.revBuddy=bd.map(r=>({s:r.s,a1:r.a1,a2:r.a2,m:Number(r.bm)||0,helper:r.buddy}))}
         if(f._rep&&any&&!d.hifzNR){d.hifzRepeat=true;d.hifzGrade="Repeat";if(!(d.hifzRows||[]).length&&d.to!=null)d.hifzRows=pieces(st.pos,d.to).map(p=>({s:p.s,a1:p.a1,a2:p.a2,m:0}));d.hifzText=rowsText(d.hifzRows||[]);d.hifzLines=0;delete d.to;newPos=null}
@@ -848,6 +856,7 @@ function renderClasses(el,sub){
         <p class="small muted lbl">Class days</p>${dayBoxes(c.days,"d_"+c.id)}
         <label class="chk"><input type="checkbox" class="cnoneg" ${c.noNeg?"checked":""}> No minus points in this class (absence, behaviour and the rest give 0 instead)</label>
         <label class="chk"><input type="checkbox" class="cadult" ${c.adult?"checked":""}> Adult class (no badges, levels, stars or rankings; progress and reports stay)</label>
+        <label class="chk"><input type="checkbox" class="chiderank" ${c.hideRank?"checked":""}> Hide the points ranking on the class screen</label>
         <label>Daily reading for new students<select class="cread">${READS.map(r=>`<option value="${r[0]}" ${r[0]===clsRead(c)?"selected":""}>${r[1]}</option>`).join("")}</select></label>
         ${n?`<label class="chk"><input type="checkbox" class="creadall"> Also set this reading now for the ${n} ${n===1?"student":"students"} in this class</label>`:""}
         <div class="actions"><button type="submit">Save</button><button type="button" data-open="1">Open class log</button><span class="small muted cmsg"></span></div>
@@ -868,7 +877,9 @@ function renderClasses(el,sub){
   const daysOf=(f,name)=>[...f.querySelectorAll(`input[name="${name}"]:checked`)].map(i=>Number(i.value));
   el.querySelectorAll(".clsform").forEach(f=>{trackForm(f);const id=f.dataset.id;
     f.onsubmit=async e=>{e.preventDefault();const name=f.querySelector(".cname").value.trim();if(!name)return;
-      try{const rd=Number(f.querySelector(".cread").value);await db.doc("classes/"+id).update({name,time:f.querySelector(".ctime").value,end:f.querySelector(".cend").value,days:daysOf(f,"d_"+id),noNeg:f.querySelector(".cnoneg").checked,adult:f.querySelector(".cadult").checked,readDef:rd});
+      try{const rd=Number(f.querySelector(".cread").value),c0=classes.find(x=>x.id===id)||{},nnOn=f.querySelector(".cnoneg").checked;
+        const nnx=nnOn&&!c0.noNeg?{noNegFrom:iso(today())}:!nnOn&&c0.noNeg?{noNegFrom:null,noNegPast:[...(Array.isArray(c0.noNegPast)?c0.noNegPast:[]),{from:c0.noNegFrom||"",to:iso(addDays(today(),-1))}]}:{};
+        await db.doc("classes/"+id).update({...nnx,hideRank:f.querySelector(".chiderank").checked,name,time:f.querySelector(".ctime").value,end:f.querySelector(".cend").value,days:daysOf(f,"d_"+id),noNeg:f.querySelector(".cnoneg").checked,adult:f.querySelector(".cadult").checked,readDef:rd});
         const all=f.querySelector(".creadall");if(all&&all.checked)for(const s of allStudents.filter(s=>s.cls===id))await db.doc("students/"+s.id).update({readPages:rd});busy=false;render(true)}catch(_){f.querySelector(".cmsg").textContent="Not saved. Try again."}};
     f.querySelector("[data-open]").onclick=()=>{busy=false;go({name:"class",id,date:iso(today())})};
   });

@@ -360,6 +360,44 @@ try {
     busy = false; render(true); o.once = !document.querySelector('.instnote'); return o;
   });
   ok('install as an app: manifest, icons and offline helper; Today offers it once', inst.link && inst.manifest && inst.icon && inst.sw && inst.quiet && inst.note && inst.prompted && inst.once, JSON.stringify(inst));
+  // fairer points: reason for "did not recite", no-minus from the day it is ticked, star counts attendance once, ranking hidden on the class screen
+  const fair = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, t = iso(today()), y = iso(addDays(today(), -1));
+    const kid = students[0], c = classes.find((x) => x.id === kid.cls), keep = { noNeg: c.noNeg, noNegFrom: c.noNegFrom, noNegPast: c.noNegPast, adult: c.adult, hideRank: c.hideRank };
+    const nr = (why) => ptsBreak({ sid: kid.id, type: 'session', date: t, att: 'present', hifzNR: true, ...(why ? { nrWhy: why } : {}) }).some((x) => x[1] < 0);
+    o.why = nr('prep') && nr(null) && !nr('time') && !nr('ill');
+    // the quick screen asks why
+    busy = false; go({ name: 'session', id: kid.id }); render(true); await sleep(250);
+    document.querySelector('[data-qatt="present"]').click(); await sleep(100); document.querySelector('[data-qh="nr"]').click(); await sleep(150);
+    const w = document.querySelector('#qWhy'); o.ask = !!w && !w.hidden;
+    w.querySelector('[data-qwhy="time"]').click(); await sleep(100); o.picked = document.querySelector('#s_nrwhy').value === 'time' && w.querySelector('[data-qwhy="time"]').classList.contains('on');
+    busy = false; go({ name: 'list' }); render(true);
+    // no minus points: from the day it is ticked
+    c.noNeg = true; c.noNegFrom = t; delete c.noNegPast; o.from = noNegFor(kid.id, t) && !noNegFor(kid.id, y);
+    c.noNeg = false; c.noNegFrom = null; c.noNegPast = [{ from: '2026-01-01', to: '2026-01-31' }]; o.past = noNegFor(kid.id, '2026-01-15') && !noNegFor(kid.id, '2026-02-01');
+    c.noNeg = true; delete c.noNegFrom; delete c.noNegPast; o.old = noNegFor(kid.id, '2020-01-01');
+    // star: attendance counted once from December 2026
+    o.star = starScore(10, 4, '2026-12') === 10 && starScore(10, 4, '2026-11') === 18;
+    // class screen: no points ranking for adult classes or when hidden
+    for (const [k, v] of Object.entries(keep)) { if (v === undefined) delete c[k]; else c[k] = v; }
+    busy = false; go({ name: 'screen', id: c.id }); render(true); await sleep(150); const shown = document.body.innerText.includes('Points this week');
+    c.hideRank = true; render(true); await sleep(100); const hid1 = !document.body.innerText.includes('Points this week');
+    delete c.hideRank; c.adult = true; render(true); await sleep(100); const hid2 = !document.body.innerText.includes('Points this week');
+    o.screen = shown && hid1 && hid2;
+    for (const [k, v] of Object.entries(keep)) { if (v === undefined) delete c[k]; else c[k] = v; }
+    busy = false; go({ name: 'classes' }); render(true); await sleep(150); o.box = !!document.querySelector('.chiderank');
+    // saving the class settings: ticking stores the start day, unticking keeps the period in the history
+    const cid = c.id, cf = () => document.querySelector(`.clsform[data-id="${cid}"]`), C = () => classes.find((x) => x.id === cid), wasOn = !!C().noNeg;
+    if (!wasOn) {
+      cf().querySelector('.cnoneg').checked = true; cf().requestSubmit(); await sleep(400); o.saveOn = C().noNeg === true && C().noNegFrom === t;
+      busy = false; render(true); await sleep(150); cf().querySelector('.cnoneg').checked = false; cf().requestSubmit(); await sleep(400);
+      const P = C().noNegPast || []; o.saveOff = C().noNeg === false && !C().noNegFrom && P.length === 1 && P[0].from === t && P[0].to === y;
+      await db.doc('classes/' + cid).update({ noNegPast: [], noNegFrom: null, hideRank: false }); await sleep(200);
+    }
+    busy = false; go({ name: 'list' }); render(true);
+    return o;
+  });
+  ok('fairer points: did-not-recite reason, no-minus from its day, star counts attendance once, class screen ranking can be hidden', Object.values(fair).every((v) => v === true), JSON.stringify(fair));
   // back after an absence: the first session back starts lighter; adult class: no badges, stars or rankings
   const ab = await page.evaluate(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, cut = iso(addDays(today(), -9)), saved = [];
