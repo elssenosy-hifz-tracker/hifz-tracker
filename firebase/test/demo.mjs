@@ -811,20 +811,28 @@ try {
 
   // a month of plan sheets for a whole class: drawn one week per PDF page (one huge drawing comes out blank on phones)
   const pdfw = await page.evaluate(async () => {
-    const keep = window.html2pdf, calls = { from: [], add: 0 };
-    const W = { set() { return W; }, from(el) { calls.from.push(Math.round(el.getBoundingClientRect().height)); return W; }, toPdf() { return W; }, toContainer() { return W; }, toCanvas() { return W; },
+    const keep = window.html2pdf, calls = { from: [], add: 0, fit: [] };
+    const W = { set() { return W; }, from(el) { calls.from.push(Math.round(el.getBoundingClientRect().height)); calls.fit.push(Number(el.dataset.fit || 1)); return W; }, toPdf() { return W; }, toContainer() { return W; }, toCanvas() { return W; },
       get() { return { then: (f) => { f({ addPage() { calls.add++; } }); return W; } }; }, outputPdf() { return Promise.resolve(new Blob(['%PDF'])); } };
     window.html2pdf = () => W; h2pP = null;
     const c = classes.find((x) => students.filter((s) => s.cls === x.id).length >= 2), list = students.filter((s) => s.cls === c.id);
-    const blob = await htmlToPdf(planSheetDoc(list, today(), 30, 'x'));
+    const blob = await htmlToPdf(planSheetDoc(list, today(), 31, 'x'));
+    const r = { pieces: calls.from.length, expect: list.length, adds: calls.add, maxH: Math.max(...calls.from), minFit: Math.min(...calls.fit), blob: !!blob, n: list.length };
+    calls.from = []; await htmlToPdf(planSheetDoc(list, today(), 60, 'x')); r.two = calls.from.length;
     window.html2pdf = keep; h2pP = null;
-    return { pieces: calls.from.length, expect: list.length * Math.ceil(30 / 7), adds: calls.add, maxH: Math.max(...calls.from), blob: !!blob };
+    return r;
   });
-  ok('a month of plan sheets for a whole class is drawn one week per PDF page', pdfw.pieces === pdfw.expect && pdfw.adds === pdfw.expect - 1 && pdfw.maxH > 100 && pdfw.maxH < 1500 && pdfw.blob, JSON.stringify(pdfw));
+  ok('a month of plan sheets for a whole class: one portrait page per student, fitted to the page', pdfw.pieces === pdfw.expect && pdfw.adds === pdfw.expect - 1 && pdfw.maxH > 300 && pdfw.maxH <= 1040 && pdfw.minFit >= 0.6 && pdfw.blob && pdfw.two === pdfw.n * 2, JSON.stringify(pdfw));
   if (process.env.REAL_PDF) {
     const real = await page.evaluate(async () => { const c = classes.find((x) => students.filter((s) => s.cls === x.id).length >= 2), list = students.filter((s) => s.cls === c.id);
-      const b = await htmlToPdf(planSheetDoc(list, today(), 30, 'x')); const t = await b.text(); return { size: b.size, pages: (t.match(/\/Type \/Page\b/g) || []).length, want: list.length * 5 }; });
+      const b = await htmlToPdf(planSheetDoc(list, today(), 31, 'x')); const t = await b.text(); return { size: b.size, pages: (t.match(/\/Type \/Page\b/g) || []).length, want: list.length }; });
     ok('REAL PDF month plan sheets', real.pages === real.want && real.size > real.pages * 20000, JSON.stringify(real));
+    await page.evaluate(() => { const st = students.find((s) => Number(s.pos) > 100) || students[0], doc = new DOMParser().parseFromString(planSheetDoc([st], today(), 31, 'x'), 'text/html');
+      const css = [...doc.querySelectorAll('style')].map((x) => x.textContent).join(''), d = document.createElement('div'); d.id = 'psPrev'; d.style.cssText = 'position:absolute;left:0;top:0;width:718px;background:#fff;z-index:99999';
+      d.innerHTML = `<style>${scopeCss(css, '.pdfroot')}</style><div class="pdfroot" style="width:718px;padding:4px;box-sizing:border-box">${doc.querySelector('.pdfchunk').outerHTML}</div>`; document.body.append(d); window.scrollTo(0, 0);
+      fitChunk(d.querySelector('.pdfroot'), Math.floor(718 * 275 / 190) - 6); });
+    await page.setViewportSize({ width: 760, height: 1200 }); await page.locator('#psPrev').screenshot({ path: 'C:/jtmp/ps.png' }); await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => document.getElementById('psPrev').remove());
   }
 
   // reset
