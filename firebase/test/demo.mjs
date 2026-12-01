@@ -369,8 +369,8 @@ try {
     // the quick screen asks why
     busy = false; go({ name: 'session', id: kid.id }); render(true); await sleep(250);
     document.querySelector('[data-qatt="present"]').click(); await sleep(100); document.querySelector('[data-qh="nr"]').click(); await sleep(150);
-    const w = document.querySelector('#qWhy'); o.ask = !!w && !w.hidden;
-    w.querySelector('[data-qwhy="time"]').click(); await sleep(100); o.picked = document.querySelector('#s_nrwhy').value === 'time' && w.querySelector('[data-qwhy="time"]').classList.contains('on');
+    const w = document.querySelector('#qNrWhy'); o.ask = !!w && !w.hidden;
+    w.querySelector('[data-qnrw="time"]').click(); await sleep(100); o.picked = document.querySelector('#s_nrwhy').value === 'time' && w.querySelector('[data-qnrw="time"]').classList.contains('on') && !document.querySelector('[data-qwhy].on');
     busy = false; go({ name: 'list' }); render(true);
     // no minus points: from the day it is ticked
     c.noNeg = true; c.noNegFrom = t; delete c.noNegPast; o.from = noNegFor(kid.id, t) && !noNegFor(kid.id, y);
@@ -500,7 +500,7 @@ try {
     const right = SIMQ.q.right; opts.find((b) => b.textContent === right).click(); o.score = SIMQ.right === 1 && SIMQ.asked === 1 && !!document.querySelector('.spo.ok');
     // 4. reports list the mix-ups
     go({ name: 'report', id: 's4' }); render(true); o.rep = [...document.querySelectorAll('.report .simrr')].map((x) => x.textContent).join(' | ');
-    go({ name: 'crep', id: 'c2' }); render(true); o.crep = [...document.querySelectorAll('.crep .simrr')].map((x) => x.textContent).join(' | ');
+    go({ name: 'crep', id: 'c2', from: iso(addDays(today(), -30)) }); render(true); o.crep = [...document.querySelectorAll('.crep .simrr')].map((x) => x.textContent).join(' | ');
     // 5. a finished juz lists the similar ayat to review, with practice
     go({ name: 'student', id: 's6' }); render(true); const jz = document.getElementById('simJuz'); o.juz = !!jz && /Review before the test/.test(jz.textContent) && !!jz.querySelector('[data-simgo]');
     // 6. a pair the school added is used and listed; a new one can be added
@@ -727,6 +727,34 @@ try {
   const csp = await page.getAttribute('meta[http-equiv="Content-Security-Policy"]', 'content');
   // other script sources must be exact paths: a whole host (e.g. a CDN) would let injected HTML load a library that runs code
   ok('the page has a script Content-Security-Policy without whole-host sources', /script-src 'self' 'sha256-/.test(csp) && !/https:\/\/[^/\s;]+\/?(\s|;|$)/.test(csp), csp);
+
+  // review is recorded only when the teacher marks it; near/far switches keep "not read"; family message splits near and far
+  const rv = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, t = iso(today());
+    const save = async () => { document.getElementById('sForm').requestSubmit(); await sleep(450); const y = document.getElementById('oddYes'); if (y) { y.click(); await sleep(450); } };
+    const todayRec = (s) => events.filter((e) => e.sid === s.id && e.date === t && e.type === 'session').sort((a, b) => (a.t || 0) - (b.t || 0)).pop();
+    const fresh = students.filter((s) => !todayRec(s)), plan = (s) => keepOrder(() => { useOrder(s); return dayPlan(s, today(), s.pos); });
+    const B = fresh.find((s) => plan(s).farP.length > 0 && plan(s).nearP.length > 0), A = fresh.find((s) => s !== B);
+    busy = false; go({ name: 'session', id: A.id }); render(true); await sleep(250);
+    document.querySelector('[data-qatt="present"]').click(); await sleep(120);
+    o.unmarked = ![...document.querySelectorAll('[data-qrt]')].some((b) => b.classList.contains('on')) && /Review not marked/.test(document.getElementById('sForm').innerText.replace(/\s+/g, ' '));
+    o.addVisible = document.querySelector('#qRadd').offsetParent !== null;
+    await save(); const ea = todayRec(A); o.savedNone = !!ea && !(ea.revRows || []).length && ea.revType === 'none';
+    busy = false; go({ name: 'session', id: B.id }); render(true); await sleep(250);
+    document.querySelector('[data-qatt="present"]').click(); await sleep(120);
+    document.querySelector('[data-qrt="both"]').click(); await sleep(150);
+    const fr = plan(B).farP[0], fs = fr.s, chipAt = (i) => document.querySelector(`#qChips [data-qi="${i}"]`);
+    chipAt(plan(B).nearP.length).click(); await sleep(120); document.querySelector('[data-qrt="far"]').click(); await sleep(150);
+    o.keepSkip = !!chipAt(0) && chipAt(0).classList.contains('x');
+    await save(); const eb = todayRec(B);
+    o.tagged = !!eb && eb.revType === 'far' && (eb.revRows || []).every((r) => r.t === 'f') && (eb.revSkip || []).some((r) => r.s === fs && r.a1 === fr.a1);
+    const m1 = sessionMsg(B, { att: 'present', date: t, revType: 'both', revRows: [{ s: 113, a1: 1, a2: 5, t: 'n' }, { s: 1, a1: 1, a2: 7, t: 'f' }], revMist: 1 }, 'en');
+    o.msg = /Near review/.test(m1) && /Far review/.test(m1) && /Review mistakes/.test(m1);
+    o.msgOld = /• Review: /.test(sessionMsg(B, { att: 'present', date: t, revType: 'both', revRows: [{ s: 113, a1: 1, a2: 5 }], revMist: 0 }, 'en'));
+    busy = false; go({ name: 'list' }); render(true);
+    return o;
+  });
+  ok('review counts only when marked; near/far keeps "not read"; the family message splits near and far', Object.values(rv).every((v) => v === true), JSON.stringify(rv));
 
   // reset
   page.once('dialog', (d) => d.accept());

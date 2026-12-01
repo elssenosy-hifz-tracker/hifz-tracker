@@ -1,3 +1,5 @@
+// near and far review lines in a set of sessions, from each row's plan tag (or the session's review type); null when not both known
+function revNF(ses){let n=0,f=0;for(const e of ses)for(const r of e.revRows||[]){const t=r.t||(e.revType==="near"?"n":e.revType==="far"?"f":"");if(t==="n")n+=rowLines(r);else if(t==="f")f+=rowLines(r)}return n>0&&f>0?[n,f]:null}
 // ---------- extras: parent message, repeated mistakes, morning alerts, certificates, full backup, archive, substitute mode ----------
 let SUB=true; // true when the viewer is a substitute (Contributor): records sessions, never edits or deletes
 document.body.classList.add("sub");
@@ -28,7 +30,7 @@ function parentMsg(st,from,to,lang){
   else L.push("• No classes recorded in this period.");
   if(hl>0)L.push(`• New hifz: ${pagesOf(hl)} ${pagesOf(hl)===1?"page":"pages"}${hifzParts.length?` (${hifzParts.join("; ")})`:""}, ${hm} ${hm===1?"mistake":"mistakes"}`);
   else if(ses.length)L.push("• New hifz: none recited this period.");
-  if(rl>0)L.push(`• Review: ${pagesOf(rl)} ${pagesOf(rl)===1?"page":"pages"}, ${rm} ${rm===1?"mistake":"mistakes"}`);
+  if(rl>0){const nf=revNF(ses);L.push(`• Review: ${pagesOf(rl)} ${pagesOf(rl)===1?"page":"pages"}${nf?` (near ${pagesOf(nf[0])} p, far ${pagesOf(nf[1])} p)`:""}, ${rm} ${rm===1?"mistake":"mistakes"}`)}
   if(grades.length)L.push(`• Grades: ${grades.join(", ")}`);
   if(hw.length)L.push(`• Homework done: ${hwDone} of ${hw.length}`);
   if(nr)L.push(`• Came not ready to recite: ${nr} ${nr===1?"time":"times"}. Please help with practice at home.`);
@@ -59,7 +61,7 @@ function parentMsgAr(st,from,to){useOrder(st);const g=GRD(),R=x=>arRange(String(
   const L=[`السلام عليكم ورحمة الله، هذا ملخص ${st.name} من ${df(from)} إلى ${df(to)}:`,""];
   if(ses.length)L.push(`• الحضور: ${att.length} من ${ses.length}${late?` (متأخر ${late})`:""}${left?`، خرج مبكرًا ${left} مرة`:""}${abs?`، غاب ${abs}`:""}${exc?`، بعذر ${exc}`:""}`);else L.push("• لم تُسجَّل حصص في هذه الفترة.");
   if(hl>0)L.push(`• الحفظ الجديد: ${pagesOf(hl)} صفحة${parts.length?` (${R(parts.join("؛ "))})`:""}، والأخطاء ${hm}`);else if(ses.length)L.push("• الحفظ الجديد: لم يسمّع حفظًا جديدًا في هذه الفترة.");
-  if(rl>0)L.push(`• المراجعة: ${pagesOf(rl)} صفحة، والأخطاء ${rm}`);
+  if(rl>0){const nf=revNF(ses);L.push(`• المراجعة: ${pagesOf(rl)} صفحة${nf?` (القريبة ${pagesOf(nf[0])} ص، والبعيدة ${pagesOf(nf[1])} ص)`:""}، والأخطاء ${rm}`)}
   if(grades.length)L.push(`• التقديرات: ${grades.join("، ")}`);
   if(hw.length)L.push(`• الواجب: أدّاه ${hwDone} من ${hw.length}`);
   if(nr)L.push(`• جاء غير جاهز للتسميع ${nr} ${nr===1?"مرة":"مرات"}. نرجو مساعدته على المراجعة في البيت.`);

@@ -227,7 +227,11 @@ function sessionMsg(st,d,lang){const ar=lang==="ar",N=s=>ar?SURAH_AR[s]:SURAH_NA
     else if(hRows.length){const g=gradeEn(d.hifzGrade);L.push(`• ${ar?"الحفظ الجديد":"New hifz"}: ${rt(hRows)} · ${mist(Number(d.hifzMist)||0)}${g?` (${ar?GR_AR[g]||g:g})`:""}`)}
     if(d.hifzRepeat&&hRows.length)L.push(ar?"• يُعيد تسميع هذا المقطع نفسه في الحصة القادمة لتثبيته":"• He will recite the same portion again next class to make it firm");
     if(d.revNR)L.push(ar?"• المراجعة: لم يُسمِّع":"• Review: not recited");
-    else if((d.revRows||[]).length){const g=gradeEn(d.revGrade);L.push(`• ${ar?"المراجعة":"Review"}: ${rt(d.revRows)} · ${mist(Number(d.revMist)||0)}${g?` (${ar?GR_AR[g]||g:g})`:""}`)}
+    else if((d.revRows||[]).length){const g=gradeEn(d.revGrade),R=d.revRows,tail=` · ${mist(Number(d.revMist)||0)}${g?` (${ar?GR_AR[g]||g:g})`:""}`;
+      const tOf=r=>r.t||(d.revType==="near"?"n":d.revType==="far"?"f":""),nr=R.filter(r=>tOf(r)==="n"),fr=R.filter(r=>tOf(r)==="f"),or=R.filter(r=>!tOf(r));
+      const NL=ar?"المراجعة القريبة":"Near review",FL=ar?"المراجعة البعيدة":"Far review";
+      if((nr.length&&fr.length)||((nr.length||fr.length)&&or.length)){if(nr.length)L.push(`• ${NL}: ${rt(nr)}`);if(fr.length)L.push(`• ${FL}: ${rt(fr)}`);if(or.length)L.push(`• ${ar?"مراجعة إضافية":"Extra review"}: ${rt(or)}`);L.push(`• ${ar?"أخطاء المراجعة":"Review mistakes"}: ${mist(Number(d.revMist)||0)}${g?` (${ar?GR_AR[g]||g:g})`:""}`)}
+      else L.push(`• ${nr.length?NL:fr.length?FL:ar?"المراجعة":"Review"}: ${rt(R)}${tail}`)}
   }
   const pos=d.to!=null?Number(d.to):Number(st.pos)||0,nx=nextClassPlan(st,pos);if(d.hifzRepeat&&hRows.length)nx.h=hRows.map(r=>({s:r.s,a1:r.a1,a2:r.a2}));
   const rs=rows=>{if(rows.length<=4)return rt(rows);const f=rows[0],l=rows[rows.length-1];return ar?`من ${N(f.s)} ${num(f.a1)} إلى ${N(l.s)} ${num(l.a2)}`:`${N(f.s)} ${f.a1} to ${N(l.s)} ${l.a2}`};
