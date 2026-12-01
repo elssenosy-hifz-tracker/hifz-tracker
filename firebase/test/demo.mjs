@@ -873,6 +873,30 @@ try {
   });
   ok('Misbar ideas: class quiz on the class screen, a mistake held after 3 clean recitations, page map', Object.values(mb).every((v) => v === true), JSON.stringify(mb));
 
+  // more from Misbar: a quiz from one student's hifz (with previous ayah and page start), kinds of mistakes, last 7 days
+  const mb2 = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, t = iso(today());
+    busy = false; go({ name: 'student', id: 's2' }); render(true); await sleep(200);
+    document.getElementById('stQuiz').click(); await sleep(300);
+    const s2 = allStudents.find((x) => x.id === 's2');
+    o.stQuiz = view.name === 'quiz' && view.sid === 's2' && QZ.pool.length === stPool(s2).length && !!document.querySelector('#qzBox .qzh');
+    const hana = allStudents.find((x) => x.id === 's6'), pool = stPool(hana);
+    const pg = quizQ(pool, 'page'), pv = quizQ(pool, 'prev');
+    o.page = !!pg && pg.opts.includes(pg.ans) && mw().slice(MUS.p[Number(pg.text.replace(/\D/g, '')) - 1]).join(' ').startsWith(pg.ans.replace(' …', ''));
+    o.prev = !!pv && ayWords(pv.g - 1).join(' ').startsWith(pv.ans.replace(' …', ''));
+    busy = false; go({ name: 'list' }); render(true);
+    const st = students[0], e = { id: 'tmpK', sid: st.id, type: 'session', att: 'present', date: t, hifzLines: 5, hifzMist: 4, hifzMk: { forgot: 1, letter: 2, tajweed: 1 } };
+    const k0 = kindTotals(st, iso(addDays(today(), -30))); events.push(e); const k1 = kindTotals(st, iso(addDays(today(), -30)));
+    o.kinds = k1.p - k0.p === 2 && k1.t - k0.t === 1 && k1.m - k0.m === 1;
+    o.msg = /Kinds of mistakes: memorization 1, pronunciation 2, tajweed 1/.test(sessionMsg(st, e, 'en'));
+    events.splice(events.indexOf(e), 1);
+    busy = false; go({ name: 'student', id: 's1' }); render(true); await sleep(200);
+    o.week7 = document.querySelectorAll('.w7 .w7d').length === 7 && !!document.querySelector('.w7 .w7r');
+    busy = false; go({ name: 'list' }); render(true);
+    return o;
+  });
+  ok('more from Misbar: quiz for one student with previous ayah and page start, kinds of mistakes, last 7 days', Object.values(mb2).every((v) => v === true), JSON.stringify(mb2));
+
   // reset
   page.once('dialog', (d) => d.accept());
   await reloadBy(() => page.click('#hifzDemoReset'));

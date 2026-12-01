@@ -412,7 +412,7 @@ function renderStudent(el,sub,st){
   ${s.untested.length?`<div class="banner info">${PREV.includes(s.untested[0])?`Juz ${s.untested[0]} is from earlier hifz: the student recites it all to you to confirm it. If it fails, untick its surahs in "Edit details" so they are memorized again.`:`Juz ${s.untested[0]} is complete: the student recites it all to you. If it fails, it stays in the near review for another week.`}</div>${typeof simJuzHTML==="function"?simJuzHTML(st,s.untested[0]):""}`:""}
   ${s.block>=5&&!s.consolDone.has(s.block)?`<div class="banner info">${s.block} juz complete: a consolidation week with no new hifz. The last five juz are reviewed and recited to you.</div>`:""}
   <div class="panel">
-    <h3>Today's tasks · ${fmt(today())}</h3>${retestLine(st)}${!pz&&!st.archived?`<p class="small"><button type="button" class="sm" id="pauseOn">Review only: pause new hifz</button></p>`:""}
+    <h3>Today's tasks · ${fmt(today())}</h3>${retestLine(st)}<p class="small">${!pz&&!st.archived?`<button type="button" class="sm" id="pauseOn">Review only: pause new hifz</button> `:""}${!st.archived&&st.pos>0?`<button type="button" class="sm" id="stQuiz">▶ Quiz from his hifz</button>`:""}</p>
     <div class="tasks">
       <div class="task new"><span class="k">New hifz${p.isHifz?"":" (not a hifz day)"}</span><span class="v">${s.block>=5&&!s.consolDone.has(s.block)&&p.isHifz?'<span class="chip info">Consolidation week: suggested no new hifz</span> ':""}${p.isHifz?p.neu:p.brk&&p.brk.includes("no new hifz")?'<span class="muted">Paused for the break</span>':rangeText(st.pos,p.end)+' <span class="muted small">on the next hifz day</span>'}${st.pos<TOTAL?listenBtn(pieces(st.pos,p.end),"New hifz"):""}</span></div>
       <div class="task"><span class="k">Yesterday's portion, by heart</span><span class="v">${p.yest}${st.pos>0?listenBtn(pieces(stBack(st.pos,st.amount,1),st.pos),"Yesterday's portion"):""}</span></div>
@@ -428,7 +428,7 @@ function renderStudent(el,sub,st){
     <div class="head"><h3>Recent sessions</h3><button class="link" id="histBtn2">Full history</button></div>
     <div class="log">${s.mine.length?s.mine.slice(0,3).map(evRow).join(""):'<p class="muted">Nothing recorded yet. Tap "Record session" to add the first one.</p>'}</div>
   </div>
-  ${sFold("sugg","Amount suggestion",suggPanel(st))}${sFold("streak","Streak",streakPanel(st))}${sFold("strength","Surah strength",strengthPanel(st))}${sFold("pmap","Page map",pageMapHTML(st))}${typeof coveragePanel==="function"?sFold("cover","Coverage",coveragePanel(st)):""}${sFold("heart","Quran heart",heartPanel(st))}${sFold("goal","Goal",goalPanel(st))}${sFold("progress","Progress",progressPanel(st))}${sFold("journey","Journey",journeyPanel(st))}${sFold("tajweed","Tajweed",tjStudentPanel(st))}${sFold("cert","Certificates",certPanel(st))}${sFold("points","Points",pointsPanel(st))}
+  ${sFold("sugg","Amount suggestion",suggPanel(st))}${sFold("week7","Last 7 days",week7HTML(st))}${sFold("streak","Streak",streakPanel(st))}${sFold("ksplit","Kinds of mistakes",kindSplitHTML(st))}${sFold("strength","Surah strength",strengthPanel(st))}${sFold("pmap","Page map",pageMapHTML(st))}${typeof coveragePanel==="function"?sFold("cover","Coverage",coveragePanel(st)):""}${sFold("heart","Quran heart",heartPanel(st))}${sFold("goal","Goal",goalPanel(st))}${sFold("progress","Progress",progressPanel(st))}${sFold("journey","Journey",journeyPanel(st))}${sFold("tajweed","Tajweed",tjStudentPanel(st))}${sFold("cert","Certificates",certPanel(st))}${sFold("points","Points",pointsPanel(st))}
   ${sFold("book","Mistakes to fix",`<div id="bookWrap">${errorBookPanel(st)}</div>`,/data-|class="bk/.test(errorBookPanel(st)))}`;
   wireFolds(el);
   wireBack(el);wireHeart(el,st);
@@ -443,6 +443,7 @@ function renderStudent(el,sub,st){
   {const w=el.querySelector("#waBtn");if(w)w.onclick=()=>go({name:"wa",id:st.id})}
   el.querySelector("#yrBtn").onclick=()=>go({name:"year",id:st.id});wireListen(el);
   const ub=el.querySelector("#unarchBtn");if(ub)ub.onclick=()=>setArchived(st,false);
+  {const qb=el.querySelector("#stQuiz");if(qb)qb.onclick=()=>{QZ=null;go({name:"quiz",sid:st.id})}}
   el.querySelectorAll(".pmap [data-pg]").forEach(b=>b.onclick=()=>go({name:"mushaf",id:st.id,page:Number(b.dataset.pg)}));
   {const tg=on=>async()=>{try{await setPause(st,on);busy=false;render(true)}catch(_){errToast("Not saved. Try again.")}};
    const on=el.querySelector("#pauseOn");if(on)on.onclick=tg(true);const off=el.querySelector("#pauseOff");if(off)off.onclick=tg(false)}
