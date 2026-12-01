@@ -977,6 +977,10 @@ let h2pP=null;
 function loadH2P(){return h2pP||(h2pP=new Promise((res,rej)=>{if(window.html2pdf)return res(window.html2pdf);const sc=document.createElement("script");sc.src=H2P_URL;sc.onload=()=>window.html2pdf?res(window.html2pdf):rej(new Error("no library"));sc.onerror=()=>{h2pP=null;rej(new Error("load failed"))};document.head.append(sc)}))}
 function scopeCss(css,root){let out="";css.replace(/([^{}]+)\{([^{}]*)\}/g,(m,sel,body)=>{sel=sel.trim();if(sel.startsWith("@page"))return m;
   if(sel.startsWith("@"))out+=`${sel}{${body}}`;else out+=sel.split(",").map(x=>{x=x.trim();return x==="body"||x==="html"?root:x.startsWith("body ")?root+x.slice(4):`${root} ${x}`}).join(",")+`{${body}}`;return m});return out}
+// shrink a piece's text, boxes and cell padding (down to half size) until it fits the page height
+function fitChunk(r,maxH){const els=[...r.querySelectorAll("h1,p,table,.box")].map(e=>{const cs=getComputedStyle(e);return [e,parseFloat(cs.fontSize),e.classList.contains("box")?parseFloat(cs.width):0]}),cells=[...r.querySelectorAll("th,td")];
+  let s=1;while(r.scrollHeight>maxH&&s>0.5){s=Math.round((s-0.04)*100)/100;for(const[e,f,w]of els){if(w){e.style.width=e.style.height=(w*s).toFixed(1)+"px"}else e.style.fontSize=(f*s).toFixed(2)+"px"}const pd=Math.max(1,Math.round(3*s))+"px";cells.forEach(c=>c.style.padding=pd)}
+  r.dataset.fit=String(s);return s}
 async function htmlToPdf(html){
   const lib=await loadH2P();
   const doc=new DOMParser().parseFromString(html,"text/html");
@@ -990,7 +994,8 @@ async function htmlToPdf(html){
   try{await document.fonts.ready;fitPage(host);
     const opt={margin:land?[6,6,6,6]:[10,10,12,10],image:{type:"jpeg",quality:0.95},html2canvas:{scale:2,backgroundColor:"#ffffff",windowWidth:Math.max(W,document.documentElement.clientWidth||0),scrollX:0,scrollY:0},jsPDF:{unit:"mm",format:"a4",orientation:land?"landscape":"portrait"},pagebreak:{mode:["css","legacy"],avoid:["tr",".pbox",".mbox","h2",".c",".wkb",".dcard",".stats",".hbox"]}};
     const pcs=[...host.querySelectorAll(".pdfroot .pdfchunk")];
-    if(pcs.length>1){const roots=pcs.map(c=>{const r=document.createElement("div");r.className="pdfroot";r.innerHTML=c.outerHTML;host.append(r);return r});
+    if(pcs.length){const roots=pcs.map(c=>{const r=document.createElement("div");r.className="pdfroot";r.innerHTML=c.outerHTML;host.append(r);return r});
+      const maxH=Math.floor(W*(land?198:275)/(land?285:190))-6;for(const r of roots)fitChunk(r,maxH);
       const o2={...opt,image:{type:"jpeg",quality:0.85},html2canvas:{...opt.html2canvas,scale:1.6}}; // many pages: lighter images keep the file small enough for a phone
       let wk=lib().set(o2).from(roots[0]).toPdf();for(const r of roots.slice(1))wk=wk.get("pdf").then(p=>{p.addPage()}).from(r).toContainer().toCanvas().toPdf();
       return await wk.outputPdf("blob")}
@@ -1226,10 +1231,19 @@ function wirePtsSettings(el){const f=el.querySelector("#ptsForm");if(!f)return;t
 
 // ---------- week sheet ----------
 // Plan sheet document: one student or a whole class (each student on its own page)
-const PS_STYLE=`<style>body{font-family:Tahoma,Arial,sans-serif;margin:16px;color:#000}h1{font-size:18px;margin:0 0 4px}h3.wkh{font-size:13px;margin:14px 0 4px;break-after:avoid;page-break-after:avoid}table.week{break-inside:avoid;page-break-inside:avoid}p{margin:0 0 10px;font-size:12px}table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid #333;padding:4px;vertical-align:middle;text-align:left}thead th{background:#eee}td.ck,th.ck{width:26px;text-align:center}.box{display:inline-block;width:16px;height:16px;border:1.5px solid #000;border-radius:3px}td.sig{width:70px}.small{font-size:10px;color:#444}.foot{margin-top:16px;font-size:13px}.pg+.pg{break-before:page;page-break-before:always}@page{size:A4 landscape;margin:10mm}</style>`;
-function planSheetBody(st,start,n){useOrder(st);const end=addDays(start,n-1),prep=dayPlan(st,start,st.pos).prep,B=weekBlocks(st,start,'<span class="box"></span>',n);
+const PS_STYLE=`<style>body{font-family:Tahoma,Arial,sans-serif;margin:16px;color:#000}h1{font-size:18px;margin:0 0 4px}h3.wkh{font-size:13px;margin:14px 0 4px;break-after:avoid;page-break-after:avoid}table.week{break-inside:avoid;page-break-inside:avoid}p{margin:0 0 10px;font-size:12px}table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid #333;padding:4px;vertical-align:middle;text-align:left}thead th{background:#eee}td.ck,th.ck{width:26px;text-align:center}.box{display:inline-block;width:16px;height:16px;border:1.5px solid #000;border-radius:3px}td.sig{width:70px}.small{font-size:10px;color:#444}.foot{margin-top:16px;font-size:13px}.pg+.pg,.pgb{break-before:page;page-break-before:always}.mt{break-inside:auto;page-break-inside:auto;table-layout:fixed;width:100%;min-width:0}.mt td,.mt th{overflow-wrap:anywhere;line-height:1.25}.mt th,.mt td{padding:3px}.mt th.ck{width:auto;font-size:.85em;font-weight:normal}.mt tr.wkr td{background:#f1f1f1;font-weight:bold}.mt .box{width:13px;height:13px}@page{size:A4;margin:10mm}</style>`;
+// Plan sheet for printing: up to a month on one page for each student; longer sheets are split into equal parts of up to 31 days, one page each
+function planSheetBody(st,start,n){useOrder(st);const end=addDays(start,n-1),prep=dayPlan(st,start,st.pos).prep,all=weekPlan(st,start,n),per=Math.ceil(n/Math.ceil(n/31)),parts=[];for(let i=0;i<all.length;i+=per)parts.push([i,all.slice(i,i+per)]);
   const head=`<h1>Plan sheet: ${esc(st.name)}${clsName(st.cls)?" · "+esc(clsName(st.cls)):""}</h1><p>${amountLabel(st.amount)} a day · ${n} ${n===1?"day":"days"}: ${fmt(start)} – ${fmt(end)}${n>7?"":` · preparation this week: ${prep}`}</p>`,foot=`<p class="foot">Teacher's notes: ................................................................ &nbsp; Teacher's signature: ....................</p>`;
-  return `<div class="pg">${B.map((b,i)=>`<div class="pdfchunk">${i===0?head:""}${b}${i===B.length-1?foot:""}</div>`).join("")}</div>`}
+  return `<div class="pg">${parts.map(([o,p],i)=>`<div class="pdfchunk${i?" pgb":""}">${head}${parts.length>1?`<p class="small">Page ${i+1} of ${parts.length}: ${fmt(p[0].date)} – ${fmt(p[p.length-1].date)}</p>`:""}${monthTable(st,all,o,p,'<span class="box"></span>',n)}${foot}</div>`).join("")}</div>`}
+// one table for the whole part; a thin row starts each week when the sheet is longer than a week. 30 repetitions and preparation are the same every day, so they are boxes only.
+function monthTable(st,all,o,days,box,n){const T=[["neu","New hifz"],["yest","Yesterday's portion"],["near","Near review"],["far","Far review"],["read","Reading"]];
+  const rows=days.map((d,j)=>{const g=o+j;let sep="";if(n>7&&g%7===0){const z=all[Math.min(g+6,all.length-1)];sep=`<tr class="wkr"><td colspan="14">Week ${g/7+1} · ${fmt(d.date)} – ${fmt(z.date)} · preparation: ${dayPlan(st,d.date,d.pos).prep}</td></tr>`}
+    // shorter cells so a month fits one page: no page counts in brackets, reading without "from …"
+    const v=k=>k==="neu"?(d.isHifz?d.neu:"—"):k==="read"?String(d[k]||"").replace(/ · from .*$/,""):String(d[k]||"").replace(/\s*\([\d.]+ p\)$/,""),off=!d.isHifz;
+    return `${sep}<tr><th class="day">${d.date.toLocaleDateString(LOC(),{weekday:"short",day:"numeric"})}${d.isHifz?"":'<br><span class="small">no new hifz</span>'}</th><td class="tv">${v("neu")}</td><td class="ck">${off?"":box}</td><td class="ck">${off?"":box}</td>${T.slice(1).map(([k])=>`<td class="tv">${v(k)}</td><td class="ck">${box}</td>`).join("")}<td class="ck">${box}</td><td class="sig"></td></tr>`}).join("");
+  const V='<col style="width:12.3%"><col style="width:3.5%">',cg=`<colgroup><col style="width:7%">${V}<col style="width:3.5%">${V.repeat(4)}<col style="width:3.5%"><col style="width:7%"></colgroup>`;
+  return `<table class="week mt">${cg}<thead><tr><th>Day</th><th>New hifz</th><th class="ck">✓</th><th class="ck">30 rep.</th>${T.slice(1).map(([,l])=>`<th>${l}</th><th class="ck">✓</th>`).join("")}<th class="ck">Prep.</th><th>Parent's signature</th></tr></thead><tbody>${rows}</tbody></table><p class="small"><span>30 rep.: 20 + 5 + 5</span> · <span>Prep.: listen and read</span></p>`}
 function planSheetDoc(list,start,n,title){return keepOrder(()=>`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>${PS_STYLE}</head><body>${list.map(st=>planSheetBody(st,start,n)).join("")}</body></html>`)}
 
 const TASKS=[["neu","New hifz"],["rep","30 repetitions"],["yest","Yesterday's portion"],["near","Near review"],["far","Far review"],["read","Reading"],["prep","Preparation"]];
