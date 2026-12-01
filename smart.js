@@ -26,7 +26,7 @@ function afterRender(){
   if(!n){n=document.createElement("nav");n.id="nav";n.className="bnav";n.innerHTML=NAV.map(([k,i,l])=>`<button type="button" data-nav="${k}"><i>${i}</i><span>${l}</span></button>`).join("");document.body.append(n);
     n.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{busy=false;go({name:b.dataset.nav})})}
   const cur=navOf(view.name);n.querySelectorAll("[data-nav]").forEach(b=>b.classList.toggle("on",b.dataset.nav===cur));
-  const hide=view.name==="session"||view.name==="screen";n.hidden=hide;document.body.classList.toggle("hasnav",!hide);
+  const hide=view.name==="session"||view.name==="screen"||view.name==="quiz";n.hidden=hide;document.body.classList.toggle("hasnav",!hide);
   n.querySelector('[data-nav="settings"]').hidden=!!SUB;
   try{schoolAfter()}catch(e){console.error(e)}
   try{feedbackAfter()}catch(e){console.error(e)}

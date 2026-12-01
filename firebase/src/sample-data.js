@@ -89,6 +89,8 @@ export function sampleData() {
           sid: id, type: 'session', date: iso(d), att, hw: r !== 2,
           hifzLines: amount, hifzMist: r % 4, hifzGrade: GRADES[r % GRADES.length],
           revType: k % 2 ? 'near' : 'far', revMist: (r + 1) % 3, revGrade: GRADES[(r + 2) % GRADES.length],
+          // the surahs heard in review (An-Nas, Al-Falaq, Al-Ikhlas): the page map and the mistakes notebook use them
+          revRows: [{ s: 113, a1: 1, a2: 6, m: 0 }, { s: 112, a1: 1, a2: 5, m: 0 }, { s: 111, a1: 1, a2: 4, m: 0 }],
         };
     }
   }
