@@ -25,23 +25,30 @@ function quizQ(pool,type){if(!pool.length)return null;const P=new Set(pool),long
   }return null}
 let QZ=null;
 function renderQuiz(el,sub){const c=classes.find(x=>x.id===view.id);if(!c){view={name:"list"};return render(true)}injectFont();busy=true;
-  if(!QZ||QZ.cid!==c.id)QZ={cid:c.id,type:"mix",i:0,n:10,q:null,show:false,pool:quizPool(c)};
+  if(!QZ||QZ.cid!==c.id)QZ={cid:c.id,type:"mix",i:0,n:10,q:null,show:false,pick:null,ord:[],right:0,pool:quizPool(c)};
+  const reset=()=>{QZ.q=null;QZ.show=false;QZ.pick=null;QZ.ord=[]};
   sub.textContent="Class quiz · "+c.name;
   el.innerHTML=`${backBtn("Class screen",{name:"screen",id:c.id})}<div class="filters" id="qzT"><button type="button" class="fbtn" data-qzt="mix">All kinds</button>${QZ_T.map(([k,l])=>`<button type="button" class="fbtn" data-qzt="${k}">${l}</button>`).join("")}</div>
     <div class="actions"><button id="qzFull">Full screen</button></div><div class="scr qz" id="qzBox"></div>`;
   wireBack(el);const box=el.querySelector("#qzBox"),ar=typeof AR!=="undefined"&&AR,L=ar?["أ","ب","ج"]:["A","B","C"];
+  // the teacher (or a student at the board) taps an answer: right turns green, a wrong pick red; for "in order" tap the ayahs in order
+  const okOrd=q=>QZ.ord.length===3&&QZ.ord.every((k,i)=>k===i);
   const draw=()=>{if(!QZ.q&&QZ.i<QZ.n)QZ.q=quizQ(QZ.pool,QZ.type);const q=QZ.q;
     el.querySelectorAll("[data-qzt]").forEach(b=>b.classList.toggle("on",b.dataset.qzt===QZ.type));
-    box.innerHTML=!QZ.pool.length?'<p>No memorized ayahs in this class yet.</p>':QZ.i>=QZ.n?`<div class="qzdone"><b>Round done</b> <button type="button" class="primary" id="qzAgain">New round</button></div>`:!q?'<p>Not enough memorized ayahs for this kind of question. Choose another.</p>':
-      `<div class="qzh"><span>${esc(QZ_T.find(x=>x[0]===q.t)[1])}</span><span>Question ${QZ.i+1} of ${QZ.n}</span></div>
-      ${q.t==="order"?`<div class="qzord">${q.order.map((o,i)=>`<div class="qzo"><b data-noar>${L[i]}</b> <span class="qzq" dir="rtl" data-noar>${esc(o.text)}</span>${QZ.show?` <span class="chip ok" data-noar>${ar?toAr(o.k+1):o.k+1}</span>`:""}</div>`).join("")}</div>`
-        :`<div class="qzt qzq" dir="rtl" data-noar>${esc(q.text)}</div><div class="qzopts">${q.opts.map((o,i)=>`<div class="qzopt${QZ.show?(o===q.ans?" ok":" no"):""}"><b data-noar>${L[i]}</b> <span class="${q.names?"":"qzq"}" dir="rtl" data-noar>${esc(o)}</span></div>`).join("")}</div>`}
+    const num=n=>ar?toAr(n):String(n);
+    box.innerHTML=!QZ.pool.length?'<p>No memorized ayahs in this class yet.</p>':QZ.i>=QZ.n?`<div class="qzdone"><b>Round done</b> <span><span>Right answers:</span> <b data-noar>${num(QZ.right)} / ${num(QZ.n)}</b></span> <button type="button" class="primary" id="qzAgain">New round</button></div>`:!q?'<p>Not enough memorized ayahs for this kind of question. Choose another.</p>':
+      `<div class="qzh"><span>${esc(QZ_T.find(x=>x[0]===q.t)[1])}</span><span>Question ${QZ.i+1} of ${QZ.n}</span><span class="qzsc">✓ <b data-noar>${num(QZ.right)}</b></span></div>
+      ${q.t==="order"?`<p class="small">Tap the ayahs in their order.</p><div class="qzord">${q.order.map((o,i)=>{const p=QZ.ord.indexOf(o.k);return `<button type="button" class="qzo${QZ.show?(p===o.k?" ok":" bad"):p>=0?" picked":""}" data-qo="${o.k}"><b data-noar>${p>=0?num(p+1):L[i]}</b> <span class="qzq" dir="rtl" data-noar>${esc(o.text)}</span>${QZ.show?` <span class="chip ok" data-noar>${num(o.k+1)}</span>`:""}</button>`}).join("")}</div>`
+        :`<div class="qzt qzq" dir="rtl" data-noar>${esc(q.text)}</div><div class="qzopts">${q.opts.map((o,i)=>`<button type="button" class="qzopt${QZ.show?(o===q.ans?" ok":QZ.pick===i?" bad":" no"):""}" data-qa="${i}"><b data-noar>${L[i]}</b> <span class="${q.names?"":"qzq"}" dir="rtl" data-noar>${esc(o)}</span></button>`).join("")}</div>`}
+      ${QZ.show&&(q.t==="order"?QZ.ord.length===3:QZ.pick!=null)?`<p class="qzres ${(q.t==="order"?okOrd(q):q.opts[QZ.pick]===q.ans)?"ok":"bad"}">${(q.t==="order"?okOrd(q):q.opts[QZ.pick]===q.ans)?"Right!":"Not this time"}</p>`:""}
       ${QZ.show?`<p class="small qzref" data-noar>${esc(qN(AY_SURAH[q.g]))} ${ar?toAr(q.g-SURAH_FIRST[AY_SURAH[q.g]]+1):q.g-SURAH_FIRST[AY_SURAH[q.g]]+1}</p>`:""}
       <div class="actions">${QZ.show?`<button type="button" class="primary" id="qzNext">Next question</button>`:`<button type="button" class="primary" id="qzShow">Show answer</button>`}</div>`;
     const b1=box.querySelector("#qzShow");if(b1)b1.onclick=()=>{QZ.show=true;draw()};
-    const b2=box.querySelector("#qzNext");if(b2)b2.onclick=()=>{QZ.i++;QZ.q=null;QZ.show=false;draw()};
-    const b3=box.querySelector("#qzAgain");if(b3)b3.onclick=()=>{QZ.i=0;QZ.q=null;QZ.show=false;draw()}};
-  el.querySelectorAll("[data-qzt]").forEach(b=>b.onclick=()=>{QZ.type=b.dataset.qzt;QZ.i=0;QZ.q=null;QZ.show=false;draw()});
+    const b2=box.querySelector("#qzNext");if(b2)b2.onclick=()=>{QZ.i++;reset();draw()};
+    const b3=box.querySelector("#qzAgain");if(b3)b3.onclick=()=>{QZ.i=0;QZ.right=0;reset();draw()};
+    box.querySelectorAll("[data-qa]").forEach(b=>b.onclick=()=>{if(QZ.show)return;QZ.pick=Number(b.dataset.qa);QZ.show=true;if(q.opts[QZ.pick]===q.ans)QZ.right++;draw()});
+    box.querySelectorAll("[data-qo]").forEach(b=>b.onclick=()=>{if(QZ.show)return;const k=Number(b.dataset.qo),i=QZ.ord.indexOf(k);if(i>=0)QZ.ord.splice(i,1);else QZ.ord.push(k);if(QZ.ord.length===3){QZ.show=true;if(okOrd(q))QZ.right++}draw()})};
+  el.querySelectorAll("[data-qzt]").forEach(b=>b.onclick=()=>{QZ.type=b.dataset.qzt;QZ.i=0;QZ.right=0;reset();draw()});
   el.querySelector("#qzFull").onclick=()=>{try{(box.requestFullscreen||box.webkitRequestFullscreen).call(box)}catch(e){}};
   draw()}
 

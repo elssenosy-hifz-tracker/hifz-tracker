@@ -849,6 +849,12 @@ try {
     o.screen = view.name === 'quiz' && !!document.querySelector('#qzBox .qzh');
     document.getElementById('qzShow').click(); await sleep(100); o.shown = !!document.querySelector('#qzBox .qzopt.ok, #qzBox .qzo .chip.ok');
     document.getElementById('qzNext').click(); await sleep(100); o.second = /Question 2 of 10/.test(document.getElementById('qzBox').textContent);
+    // tapping an answer: right is green, a wrong pick red, and the score counts right answers
+    { const q2 = QZ.q; if (q2.t === 'order') { document.querySelector('[data-qzt="surah"]').click(); await sleep(100); } }
+    const q3 = QZ.q, wi = q3.opts.findIndex((x) => x !== q3.ans); document.querySelector(`[data-qa="${wi}"]`).click(); await sleep(100);
+    o.tapWrong = !!document.querySelector('#qzBox .qzopt.bad') && !!document.querySelector('#qzBox .qzopt.ok') && QZ.right === 0 && /Not this time/.test(document.getElementById('qzBox').textContent);
+    document.getElementById('qzNext').click(); await sleep(100); const q4 = QZ.q; document.querySelector(`[data-qa="${q4.opts.indexOf(q4.ans)}"]`).click(); await sleep(100); o.tapRight = QZ.right === 1 && /Right!/.test(document.getElementById('qzBox').textContent);
+    document.querySelector('[data-qzt="order"]').click(); await sleep(100); for (const k of [0, 1, 2]) { document.querySelector(`[data-qo="${k}"]`).click(); await sleep(60); } o.tapOrder = QZ.show && QZ.right === 1 && /Right!/.test(document.getElementById('qzBox').textContent);
     busy = false; go({ name: 'list' }); render(true);
     // a mistake place heard clean on 3 later days is held by itself
     const st = students[0], d = (n) => iso(addDays(today(), -n)), w = ayahWord(110, 2), tmp = [];
