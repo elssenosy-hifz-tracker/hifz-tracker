@@ -42,6 +42,10 @@ export function sampleData() {
       k6: { sid: 's4', w: 75416, k: 'mix', mx: [5790], date: daysAgo(9), t: 5 },
       k7: { sid: 's4', w: 76065, k: 'mix', mx: [6103], date: daysAgo(4), t: 6 },
       k8: { sid: 's5', w: 75416, k: 'mix', mx: [5790], date: daysAgo(3), t: 7 },
+      // letter and vowel mistakes in An-Nas for Yusuf: "Letters he gets wrong" on his mistakes notebook
+      k9: { sid: 's1', w: 77428, k: 'letter', ch: 4, l: 'س', date: daysAgo(1), t: 8 },
+      k10: { sid: 's1', w: 77415, k: 'letter', ch: 4, l: 'س', date: daysAgo(3), t: 9 },
+      k11: { sid: 's1', w: 77424, k: 'haraka', ch: 2, l: 'ذِ', date: daysAgo(1), t: 10 },
     },
     // similar ayat a teacher added for the whole school (global ayah indexes): Al-Baqarah 48 and 123
     simpairs: { p1: { o: [54], m: [129], note: 'شفاعة قبل عدل في الأولى، وعدل قبل شفاعة في الثانية', by: 'Bilal', at: 1 } },
@@ -88,6 +92,8 @@ export function sampleData() {
         };
     }
   }
+  // Hana is on review only (no new hifz) since 3 days ago: her page shows "Resume new hifz"
+  data.events.pause1 = { sid: 's6', type: 'pause', date: daysAgo(3), until: '', t: 1, by: 'Khalid' };
   // Bilal covered Khalid's Teens class a week ago: his session for Fatima shows "recorded by Bilal (covering)"
   data.events.cover1 = {
     sid: 's4', type: 'session', date: daysAgo(7), att: 'present', hw: true, hifzLines: 15, hifzMist: 1, hifzGrade: 'Very good',
