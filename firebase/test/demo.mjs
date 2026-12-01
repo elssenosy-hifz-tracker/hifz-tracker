@@ -850,7 +850,7 @@ try {
     document.getElementById('qzShow').click(); await sleep(100); o.shown = !!document.querySelector('#qzBox .qzopt.ok, #qzBox .qzo .chip.ok');
     document.getElementById('qzNext').click(); await sleep(100); o.second = /Question 2 of 10/.test(document.getElementById('qzBox').textContent);
     // tapping an answer: right is green, a wrong pick red, and the score counts right answers
-    { const q2 = QZ.q; if (q2.t === 'order') { document.querySelector('[data-qzt="surah"]').click(); await sleep(100); } }
+    document.querySelector('[data-qzt="surah"]').click(); await sleep(100); // one fixed kind: mixed rounds can draw "in order", which has no A/B/C
     const q3 = QZ.q, wi = q3.opts.findIndex((x) => x !== q3.ans); document.querySelector(`[data-qa="${wi}"]`).click(); await sleep(100);
     o.tapWrong = !!document.querySelector('#qzBox .qzopt.bad') && !!document.querySelector('#qzBox .qzopt.ok') && QZ.right === 0 && /Not this time/.test(document.getElementById('qzBox').textContent);
     document.getElementById('qzNext').click(); await sleep(100); const q4 = QZ.q; document.querySelector(`[data-qa="${q4.opts.indexOf(q4.ans)}"]`).click(); await sleep(100); o.tapRight = QZ.right === 1 && /Right!/.test(document.getElementById('qzBox').textContent);
