@@ -809,6 +809,24 @@ try {
   });
   ok('far review a juz/half/quarter a day or 20-30 days; review only for one student; letter and vowel mistakes', Object.values(tr).every((v) => v === true), JSON.stringify(tr));
 
+  // a month of plan sheets for a whole class: drawn one week per PDF page (one huge drawing comes out blank on phones)
+  const pdfw = await page.evaluate(async () => {
+    const keep = window.html2pdf, calls = { from: [], add: 0 };
+    const W = { set() { return W; }, from(el) { calls.from.push(Math.round(el.getBoundingClientRect().height)); return W; }, toPdf() { return W; }, toContainer() { return W; }, toCanvas() { return W; },
+      get() { return { then: (f) => { f({ addPage() { calls.add++; } }); return W; } }; }, outputPdf() { return Promise.resolve(new Blob(['%PDF'])); } };
+    window.html2pdf = () => W; h2pP = null;
+    const c = classes.find((x) => students.filter((s) => s.cls === x.id).length >= 2), list = students.filter((s) => s.cls === c.id);
+    const blob = await htmlToPdf(planSheetDoc(list, today(), 30, 'x'));
+    window.html2pdf = keep; h2pP = null;
+    return { pieces: calls.from.length, expect: list.length * Math.ceil(30 / 7), adds: calls.add, maxH: Math.max(...calls.from), blob: !!blob };
+  });
+  ok('a month of plan sheets for a whole class is drawn one week per PDF page', pdfw.pieces === pdfw.expect && pdfw.adds === pdfw.expect - 1 && pdfw.maxH > 100 && pdfw.maxH < 1500 && pdfw.blob, JSON.stringify(pdfw));
+  if (process.env.REAL_PDF) {
+    const real = await page.evaluate(async () => { const c = classes.find((x) => students.filter((s) => s.cls === x.id).length >= 2), list = students.filter((s) => s.cls === c.id);
+      const b = await htmlToPdf(planSheetDoc(list, today(), 30, 'x')); const t = await b.text(); return { size: b.size, pages: (t.match(/\/Type \/Page\b/g) || []).length, want: list.length * 5 }; });
+    ok('REAL PDF month plan sheets', real.pages === real.want && real.size > real.pages * 20000, JSON.stringify(real));
+  }
+
   // reset
   page.once('dialog', (d) => d.accept());
   await reloadBy(() => page.click('#hifzDemoReset'));

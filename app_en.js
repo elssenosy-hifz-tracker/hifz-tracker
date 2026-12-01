@@ -988,6 +988,12 @@ async function htmlToPdf(html){
   const sx=window.scrollX,sy=window.scrollY;window.scrollTo(0,0); // html2canvas captures blank when the page is scrolled
   const hd=document.documentElement.getAttribute("dir");document.documentElement.setAttribute("dir","ltr"); // an RTL page shifts the off-screen copy out of the capture
   try{await document.fonts.ready;fitPage(host);
+    const opt={margin:land?[6,6,6,6]:[10,10,12,10],image:{type:"jpeg",quality:0.95},html2canvas:{scale:2,backgroundColor:"#ffffff",windowWidth:Math.max(W,document.documentElement.clientWidth||0),scrollX:0,scrollY:0},jsPDF:{unit:"mm",format:"a4",orientation:land?"landscape":"portrait"},pagebreak:{mode:["css","legacy"],avoid:["tr",".pbox",".mbox","h2",".c",".wkb",".dcard",".stats",".hbox"]}};
+    const pcs=[...host.querySelectorAll(".pdfroot .pdfchunk")];
+    if(pcs.length>1){const roots=pcs.map(c=>{const r=document.createElement("div");r.className="pdfroot";r.innerHTML=c.outerHTML;host.append(r);return r});
+      const o2={...opt,image:{type:"jpeg",quality:0.85},html2canvas:{...opt.html2canvas,scale:1.6}}; // many pages: lighter images keep the file small enough for a phone
+      let wk=lib().set(o2).from(roots[0]).toPdf();for(const r of roots.slice(1))wk=wk.get("pdf").then(p=>{p.addPage()}).from(r).toContainer().toCanvas().toPdf();
+      return await wk.outputPdf("blob")}
     return await lib().set({margin:land?[6,6,6,6]:[10,10,12,10],image:{type:"jpeg",quality:0.95},html2canvas:{scale:2,backgroundColor:"#ffffff",windowWidth:Math.max(W,document.documentElement.clientWidth||0),scrollX:0,scrollY:0},jsPDF:{unit:"mm",format:"a4",orientation:land?"landscape":"portrait"},pagebreak:{mode:["css","legacy"],avoid:["tr",".pbox",".mbox","h2",".c",".wkb",".dcard",".stats",".hbox"]}}).from(host.querySelector(".pdfroot")).outputPdf("blob");
   }finally{host.remove();if(hd)document.documentElement.setAttribute("dir",hd);else document.documentElement.removeAttribute("dir");window.scrollTo(sx,sy)}}
 async function saveFile(name,html,msg){
@@ -1221,14 +1227,16 @@ function wirePtsSettings(el){const f=el.querySelector("#ptsForm");if(!f)return;t
 // ---------- week sheet ----------
 // Plan sheet document: one student or a whole class (each student on its own page)
 const PS_STYLE=`<style>body{font-family:Tahoma,Arial,sans-serif;margin:16px;color:#000}h1{font-size:18px;margin:0 0 4px}h3.wkh{font-size:13px;margin:14px 0 4px;break-after:avoid;page-break-after:avoid}table.week{break-inside:avoid;page-break-inside:avoid}p{margin:0 0 10px;font-size:12px}table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid #333;padding:4px;vertical-align:middle;text-align:left}thead th{background:#eee}td.ck,th.ck{width:26px;text-align:center}.box{display:inline-block;width:16px;height:16px;border:1.5px solid #000;border-radius:3px}td.sig{width:70px}.small{font-size:10px;color:#444}.foot{margin-top:16px;font-size:13px}.pg+.pg{break-before:page;page-break-before:always}@page{size:A4 landscape;margin:10mm}</style>`;
-function planSheetBody(st,start,n){useOrder(st);const end=addDays(start,n-1),prep=dayPlan(st,start,st.pos).prep;
-  return `<div class="pg"><h1>Plan sheet: ${esc(st.name)}${clsName(st.cls)?" · "+esc(clsName(st.cls)):""}</h1><p>${amountLabel(st.amount)} a day · ${n} ${n===1?"day":"days"}: ${fmt(start)} – ${fmt(end)}${n>7?"":` · preparation this week: ${prep}`}</p>${weekTable(st,start,'<span class="box"></span>',n)}<p class="foot">Teacher's notes: ................................................................ &nbsp; Teacher's signature: ....................</p></div>`}
+function planSheetBody(st,start,n){useOrder(st);const end=addDays(start,n-1),prep=dayPlan(st,start,st.pos).prep,B=weekBlocks(st,start,'<span class="box"></span>',n);
+  const head=`<h1>Plan sheet: ${esc(st.name)}${clsName(st.cls)?" · "+esc(clsName(st.cls)):""}</h1><p>${amountLabel(st.amount)} a day · ${n} ${n===1?"day":"days"}: ${fmt(start)} – ${fmt(end)}${n>7?"":` · preparation this week: ${prep}`}</p>`,foot=`<p class="foot">Teacher's notes: ................................................................ &nbsp; Teacher's signature: ....................</p>`;
+  return `<div class="pg">${B.map((b,i)=>`<div class="pdfchunk">${i===0?head:""}${b}${i===B.length-1?foot:""}</div>`).join("")}</div>`}
 function planSheetDoc(list,start,n,title){return keepOrder(()=>`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>${PS_STYLE}</head><body>${list.map(st=>planSheetBody(st,start,n)).join("")}</body></html>`)}
 
 const TASKS=[["neu","New hifz"],["rep","30 repetitions"],["yest","Yesterday's portion"],["near","Near review"],["far","Far review"],["read","Reading"],["prep","Preparation"]];
-function weekTable(st,start,box,n){
+function weekBlocks(st,start,box,n){
   const all=weekPlan(st,start,n||7),blocks=[];for(let i=0;i<all.length;i+=7)blocks.push(all.slice(i,i+7));
-  return blocks.map((b,bi)=>`<div class="wkb">${blocks.length>1?`<h3 class="wkh">Week ${bi+1} · ${fmt(b[0].date)} – ${fmt(b[b.length-1].date)} · preparation: ${dayPlan(st,b[0].date,b[0].pos).prep}</h3>`:""}${weekBlock(b,box)}</div>`).join("")}
+  return blocks.map((b,bi)=>`<div class="wkb">${blocks.length>1?`<h3 class="wkh">Week ${bi+1} · ${fmt(b[0].date)} – ${fmt(b[b.length-1].date)} · preparation: ${dayPlan(st,b[0].date,b[0].pos).prep}</h3>`:""}${weekBlock(b,box)}</div>`)}
+const weekTable=(st,start,box,n)=>weekBlocks(st,start,box,n).join("");
 function weekBlock(days,box){
   const rows=days.map(d=>{
     const cell=(k)=>{let v;
