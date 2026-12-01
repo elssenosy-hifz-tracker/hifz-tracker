@@ -442,8 +442,8 @@ function renderStudent(el,sub,st){
   {const w=el.querySelector("#waBtn");if(w)w.onclick=()=>go({name:"wa",id:st.id})}
   el.querySelector("#yrBtn").onclick=()=>go({name:"year",id:st.id});wireListen(el);
   const ub=el.querySelector("#unarchBtn");if(ub)ub.onclick=()=>setArchived(st,false);
-  {const on=el.querySelector("#pauseOn");if(on)on.onclick=async()=>{try{await db.collection("events").add({sid:st.id,type:"pause",date:iso(today()),until:"",t:Date.now(),...stampRec()});busy=false;render(true)}catch(_){errToast("Not saved. Try again.")}};
-   const off=el.querySelector("#pauseOff");if(off)off.onclick=async()=>{const z=pauseOf(st,today());if(!z)return;try{if(z.date>=iso(today()))await db.doc("events/"+z.id).delete();else await db.doc("events/"+z.id).update({until:iso(addDays(today(),-1))});busy=false;render(true)}catch(_){errToast("Not saved. Try again.")}}}
+  {const tg=on=>async()=>{try{await setPause(st,on);busy=false;render(true)}catch(_){errToast("Not saved. Try again.")}};
+   const on=el.querySelector("#pauseOn");if(on)on.onclick=tg(true);const off=el.querySelector("#pauseOff");if(off)off.onclick=tg(false)}
   wireFix(el,st);wirePoints(el,st);
   wireDeletes(el,st);
   studentTabs(el);
@@ -775,7 +775,7 @@ function renderForm(el,sub,st){
       <label>Daily reading from the mushaf<select id="f_read">${READS.map(r=>`<option value="${r[0]}" ${r[0]===readOf(st)?"selected":""}>${r[1]}</option>`).join("")}</select></label>
       <label>Reading starts at page<input type="number" id="f_rstart" min="1" max="604" value="${Number(st.readStart)||1}" inputmode="numeric"></label>
       <label>Reading starts on<input type="date" id="f_rfrom" value="${st.readFrom||st.start||""}"></label>
-      <label>Daily amount Hifz<select id="f_amount">${AMOUNTS.map(a=>`<option value="${a[0]}" ${a[0]===st.amount?"selected":""}>${a[1]}</option>`).join("")}</select></label>
+      <label>Daily amount Hifz<select id="f_amount">${AMOUNTS.map(a=>`<option value="${a[0]}" ${a[0]===st.amount&&(isNew||!pauseOf(st,today()))?"selected":""}>${a[1]}</option>`).join("")}${!isNew?`<option value="0" ${pauseOf(st,today())?"selected":""}>No new hifz (review only)</option>`:""}</select></label>
       <label>Review everything memorized in<select id="f_far">${FAR_DAYS.map(d=>`<option value="d${d}" ${!(Number(st&&st.farPages)>0)&&d===farDaysOf(st)?"selected":""}>${d} days</option>`).join("")}${FAR_PAGES.map(([n,l])=>`<option value="p${n}" ${Number(st&&st.farPages)===n?"selected":""}>${l}</option>`).join("")}</select></label>
       <label>Start date<input type="date" id="f_start" value="${st.start}"></label>
       <label>Parent's WhatsApp number<input type="tel" id="f_phone" value="${esc(st.phone||"")}" placeholder="with country code, e.g. +20 100 123 4567" autocomplete="off"></label>
@@ -824,7 +824,7 @@ function renderForm(el,sub,st){
     if(newG&&!ngName){msg.textContent="Write the group name.";f.querySelector("#ng_name").focus();return}
     const s=Number(sel.value);let pos=0;const prevS=prevVal(),startS=Number(s0el.value);useOrder({order:ord.value,prevS,startS});
     if(s>=0){const a=Math.min(QD.verses[s],Math.max(1,Number(ay.value)||QD.verses[s]));pos=posAfterAyah(s,a)}
-    const data={name:f.querySelector("#f_name").value.trim(),cls:f.querySelector("#f_cls").value,order:ord.value,startS,prevS,prev:[],amount:Number(f.querySelector("#f_amount").value),...farOf(f.querySelector("#f_far").value),readPages:Number(f.querySelector("#f_read").value),readStart:Math.min(604,Math.max(1,Number(f.querySelector("#f_rstart").value)||1)),readFrom:(f.querySelector("#f_rfrom")||{}).value||null,start:f.querySelector("#f_start").value||iso(today()),phone:f.querySelector("#f_phone").value.trim(),days,pos};
+    const data={name:f.querySelector("#f_name").value.trim(),cls:f.querySelector("#f_cls").value,order:ord.value,startS,prevS,prev:[],amount:(a=>a===0?(Number(st&&st.amount)||5):a)(Number(f.querySelector("#f_amount").value)),...farOf(f.querySelector("#f_far").value),readPages:Number(f.querySelector("#f_read").value),readStart:Math.min(604,Math.max(1,Number(f.querySelector("#f_rstart").value)||1)),readFrom:(f.querySelector("#f_rfrom")||{}).value||null,start:f.querySelector("#f_start").value||iso(today()),phone:f.querySelector("#f_phone").value.trim(),days,pos};
     if(isNew)data.created=iso(today());
     if(!isNew){const newL=pos+PREV_LINES;useOrder(st);const oldL=(Number(st.pos)||0)+PREV_LINES;useOrder({order:ord.value,prevS,startS});
       if(s>=0&&prevS.includes(s)&&f.dataset.pc!=="2"){f.dataset.pc="2";msg.textContent=`${SURAH_NAMES[s]} is ticked as memorized before. "Reached" should be the last place memorized in the program. Fix it, or tap Save again to keep it.`;return}
@@ -840,7 +840,7 @@ function renderForm(el,sub,st){
         if(names.length>1){for(const nm of names)await db.collection("students").add({...data,name:nm});busy=false;go({name:"list"});return}
         const r=await db.collection("students").add(data);for(let i=0;i<30&&!allStudents.some(s=>s.id===r.id);i++)await new Promise(w=>setTimeout(w,100));busy=false;go({name:"student",id:r.id})}
       else{const up=lim?Object.fromEntries(["order","startS","prevS","prev","pos","posLog"].filter(k=>k in data).map(k=>[k,data[k]])):data;
-        await db.doc("students/"+st.id).update(up);busy=false;go({name:"student",id:st.id})}}
+        await db.doc("students/"+st.id).update(up);if(!lim)await setPause(st,Number(f.querySelector("#f_amount").value)===0);busy=false;go({name:"student",id:st.id})}}
     catch(e){msg.textContent="Not saved. Check your connection and try again."}
   };
   const ab=f.querySelector("#archBtn");if(ab)ab.onclick=async()=>{await setArchived(st,!st.archived);busy=false;go(st.archived?{name:"student",id:st.id}:{name:"list"})};
@@ -1073,6 +1073,9 @@ const monthlyDue=(st,mine)=>(st.pos+PREV_LINES)>=LINES*20&&!mine.some(e=>e.type=
 let PZ_EV=null,PZ_MAP=null;
 const pauseOf=(st,date)=>{if(PZ_EV!==events){PZ_EV=events;PZ_MAP=new Map();for(const e of events)if(e.type==="pause"){if(!PZ_MAP.has(e.sid))PZ_MAP.set(e.sid,[]);PZ_MAP.get(e.sid).push(e)}}
   const d=typeof date==="string"?date:iso(date||today());return (PZ_MAP.get(st.id)||[]).filter(e=>e.date<=d&&(!e.until||d<=e.until)).sort((a,b)=>b.date.localeCompare(a.date))[0]||null};
+// turn review only on (from today) or off (ends yesterday; one started today is removed)
+async function setPause(st,on){const z=pauseOf(st,today());if(on&&!z)await db.collection("events").add({sid:st.id,type:"pause",date:iso(today()),until:"",t:Date.now(),...stampRec()});
+  else if(!on&&z){if(z.date>=iso(today()))await db.doc("events/"+z.id).delete();else await db.doc("events/"+z.id).update({until:iso(addDays(today(),-1))})}}
 const breakFor=(st,date)=>{const d=iso(date);const b=breaks.find(b=>(b.cls==="all"||b.cls===st.cls)&&d>=b.from&&d<=b.to);if(b)return b;const p=pauseOf(st,d);return p?{mode:"pause",note:"Review only",own:p}:undefined};
 const BREAK_MODES={pause:"Review only, no new hifz",half:"Half the new amount"};
 function breakDaysSince(st,since){let n=0;for(const b of breaks){if(b.cls!=="all"&&b.cls!==st.cls)continue;const a=b.from>since?b.from:since,z=b.to<iso(today())?b.to:iso(today());if(z>=a)n+=daysBetween(parse(a),parse(z))+1}return n}

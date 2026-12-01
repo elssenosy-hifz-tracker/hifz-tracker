@@ -57,7 +57,7 @@ function quickSession(el,f,st,c){
     <div class="qstop" id="qStop" hidden><span id="qStopL">Stopped at</span> <select id="qStopS">${ps.map((x,i)=>`<option value="${i}">${SURAH_NAMES[x.s]}</option>`).join("")}</select> ayah <input type="number" id="qStopA" min="1" inputmode="numeric"> <span class="small muted" id="qStopOf"></span><div class="qwhy" id="qWhy"><button type="button" class="qt" data-qwhy="time">⏱ Time ran out</button><button type="button" class="qt" data-qwhy="stuck">✋ Could not continue</button></div></div>
     <div class="qx qxb"><button type="button" class="sm qmh1" id="qMusH">📖 Open in mushaf, tap the mistakes</button><div class="qkinds" id="qHm"></div></div>
     <div class="qgr" id="qHg"></div>
-    <button type="button" class="link sm qx" id="qNone">No new hifz today</button></div>
+    <button type="button" class="link sm" id="qNone">No new hifz today</button></div>
    <div class="qcard" id="qRC"><div class="qh">3 · Review <span class="n">tap a surah not read</span></div>
     <div class="qtype">${[["near","Near"],["far","Far"],["both","Near and far"]].map(([k,l])=>`<button type="button" class="qt" data-qrt="${k}">${l}</button>`).join("")}</div>
     <div id="qSmart"></div><div class="qchips" id="qChips"></div><button type="button" class="qxt" data-qx="qRC">✎ Mistakes and details</button><button type="button" class="sm qmh1 qx" id="qMusR">📖 Open review in mushaf, tap the mistakes</button>

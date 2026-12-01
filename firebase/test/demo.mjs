@@ -775,6 +775,15 @@ try {
     o.sessionNothing = document.getElementById('s_hifz').value === '0' && !!document.querySelector('#sForm .pauseb');
     busy = false; go({ name: 'student', id: st.id }); render(true); await sleep(200);
     document.getElementById('pauseOff').click(); await sleep(400); o.resumed = !pauseOf(st, today()) && !!document.getElementById('pauseOn');
+    // the amount choice: "No new hifz (review only)" turns review only on and keeps the amount; a number turns it off
+    const amt0 = allStudents.find((x) => x.id === st.id).amount;
+    busy = false; go({ name: 'edit', id: st.id }); render(true); await sleep(200);
+    let am = document.getElementById('f_amount'); o.noHifzOpt = !!am.querySelector('option[value="0"]'); am.value = '0'; am.form.requestSubmit(); await sleep(500);
+    o.amountPause = !!pauseOf(st, today()) && allStudents.find((x) => x.id === st.id).amount === amt0;
+    busy = false; go({ name: 'edit', id: st.id }); render(true); await sleep(200);
+    am = document.getElementById('f_amount'); o.shownPaused = am.value === '0'; am.value = String(amt0); am.form.requestSubmit(); await sleep(500);
+    o.amountResume = !pauseOf(st, today());
+    busy = false; go({ name: 'session', id: st.id }); render(true); await sleep(250); o.noneVisible = document.getElementById('qNone').offsetParent !== null;
     // letter and vowel mistakes: tap a word in the session mushaf, pick the letter
     try { localStorage.setItem('hifz.qhide', '0'); } catch (_) {}
     busy = false; go({ name: 'session', id: st.id }); render(true); await sleep(250);
