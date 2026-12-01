@@ -840,7 +840,7 @@ try {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
     const c = classes.find((x) => students.some((s) => s.cls === x.id)), pool = quizPool(c);
     o.pool = pool.length > 10;
-    o.types = QZ_T.every(([t]) => !!quizQ(pool, t));
+    o.types = QZ_T.filter(([t]) => t !== 'juz').every(([t]) => !!quizQ(pool, t)); // juz starts: tested on a student who has one
     const q = (() => { for (let i = 0; i < 20; i++) { const x = quizQ(pool, 'complete'); if (x) return x; } })(), full = ayWords(q.g).join(' ');
     o.right = full.startsWith(q.text.replace(' …', '')) && full.includes(q.ans.replace(' …', '')) && q.opts.includes(q.ans) && q.opts.length === 3;
     const nx = quizQ(pool, 'next'); o.next = ayWords(nx.g + 1).join(' ').startsWith(nx.ans.replace(' …', ''));
@@ -896,6 +896,30 @@ try {
     return o;
   });
   ok('more from Misbar: quiz for one student with previous ayah and page start, kinds of mistakes, last 7 days', Object.values(mb2).every((v) => v === true), JSON.stringify(mb2));
+
+  // daily reminders file for the family, and "how does the juz start?"
+  const rm = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+    const hana = allStudents.find((x) => x.id === 's6'), jq = quizQ(stPool(hana), 'juz');
+    o.juz = !!jq && mw().slice(MUS.p[JUZ_START[Number(jq.text.replace(/\D/g, '')) - 1] - 1]).join(' ').startsWith(jq.ans.replace(' …', '')) && jq.opts.length === 3;
+    const st = allStudents.find((x) => x.id === 's1'), ics = remindICS(st, { hifz: '05:30', rev: '', read: '20:00', days: 'cls', lang: 'ar' });
+    const BY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+    o.ics = ics.startsWith('BEGIN:VCALENDAR\r\n') && (ics.match(/BEGIN:VEVENT/g) || []).length === 2 && /DTSTART:\d{8}T053000/.test(ics) && /DTSTART:\d{8}T200000/.test(ics)
+      && ics.includes('RRULE:FREQ=WEEKLY;BYDAY=' + st.days.map((d) => BY[d]).join(',')) && ics.includes('الحفظ الجديد') && ics.includes('BEGIN:VALARM');
+    o.daily = remindICS(st, { hifz: '06:00', days: 'all', lang: 'en' }).includes('RRULE:FREQ=DAILY');
+    busy = false; go({ name: 'student', id: 's1' }); render(true); await sleep(200);
+    for (const t of document.querySelectorAll('[data-stab]')) { t.click(); if (document.getElementById('rmP') && document.getElementById('rmP').offsetParent) break; }
+    const keep = downloads.save, got = [];
+    try { Object.defineProperty(navigator, 'canShare', { value: () => false, configurable: true }); } catch (_) {}
+    downloads.save = async (x) => { got.push(x); };
+    document.getElementById('rm_hifz').value = '05:15'; document.getElementById('rmGo').click(); await sleep(300);
+    downloads.save = keep;
+    const txt = got[0] ? await got[0].data.text() : '';
+    o.download = got.length === 1 && got[0].filename.endsWith('.ics') && txt.includes('T051500') && /Send the file|أرسل الملف/.test(document.getElementById('rm_msg').textContent);
+    busy = false; go({ name: 'list' }); render(true);
+    return o;
+  });
+  ok('daily reminders file for the family, and how does the juz start', Object.values(rm).every((v) => v === true), JSON.stringify(rm));
 
   // reset
   page.once('dialog', (d) => d.accept());
