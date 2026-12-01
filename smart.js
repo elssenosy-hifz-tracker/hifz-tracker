@@ -197,7 +197,7 @@ function starCert(st,c,ym,w){const g=GRD();return `<!doctype html><html><head><m
  <p class="l">for excellent effort in ${esc(c.name)}: ${sgn(w.pts)} points, ${w.days} days attended, ${pagesOf(w.lines)} pages memorized.</p>
  <p class="l">May Allah bless you and make the Quran the light of your heart.</p>
  <div class="f">${esc(g.teacher||teacherName()||"")}</div></div></div></body></html>`}
-function starBanner(){const d=today().getDate();if(d>7||!classes.length)return "";const ym=prevYm();const names=classes.map(c=>{const w=starOf(c.id,ym)[0];return w?`${esc(c.name)}: <b>${esc(w.st.name)}</b>`:""}).filter(Boolean);if(!names.length)return "";return `<div class="banner ok">★ Stars of ${esc(ymLabel(ym))}: ${names.join(" · ")} <button class="link" data-gostar>See</button></div>`}
+function starBanner(){const d=today().getDate();if(d>7||!classes.length)return "";const ym=prevYm();const names=classes.map(c=>{const w=starOf(c.id,ym)[0];return w?`<bdi>${esc(c.name)}</bdi>: <b>${esc(w.st.name)}</b>`:""}).filter(Boolean);if(!names.length)return "";return `<div class="banner ok"><span>★ Stars of ${esc(ymLabel(ym))}</span>: ${names.join(" · ")} <button class="link" data-gostar>See</button></div>`}
 
 // ---------- reports + settings hubs ----------
 function renderReports(el,sub){sub.textContent="Reports";

@@ -617,7 +617,7 @@ function renderSession(el,sub,st){
   hEdit.onclick=()=>{const e=Number(hs.value);if(!(e>st.pos))return;const ps=pieces(st.pos,e);hs.value="custom";hR.set(ps.map(p=>({s:p.s,a1:p.a1,a2:p.a2,m:0})));f.querySelector("#h_rowsW").hidden=false;hEditW.hidden=true;busy=true;hs.dispatchEvent(new Event("change"))};
   hs.onchange=()=>{const c=hs.value==="custom";hEditW.hidden=c||!(Number(hs.value)>st.pos);f.querySelector("#h_rowsW").hidden=!c;if(c&&!hRows.length)hR.set([nextRow()]);else hR.draw()};
   hEditW.hidden=!(Number(hs.value)>st.pos);
-  const planRows=v=>v==="near"?p.nearP:v==="far"?p.farP:v==="both"?[...p.nearP,...p.farP]:[];
+  const tagR=(L,t)=>L.map(r=>({...r,t})),planRows=v=>v==="near"?tagR(p.nearP,"n"):v==="far"?tagR(p.farP,"f"):v==="both"?[...tagR(p.nearP,"n"),...tagR(p.farP,"f")]:[];
   rR.set(planRows("near"));
   wireGuide(f,st,hRows,rRows);
   const errs=[];wireErrs(f,errs);const errDraw=f._errDraw;
@@ -639,7 +639,8 @@ function renderSession(el,sub,st){
   f.querySelectorAll("input[name=att]").forEach(r=>r.onchange=sync);typ.onchange=sync;sync();
   const nrSync=()=>f.querySelectorAll("[data-nrb]").forEach(b=>{const sel=f.querySelector("#"+b.dataset.nrb);const on=sel.value==="nr";b.classList.toggle("on",on);b.textContent=on?"Did not recite ✓ (tap to undo)":"Did not recite"});
   f.querySelectorAll("[data-nrb]").forEach(b=>{const sel=f.querySelector("#"+b.dataset.nrb);const def=sel.value==="nr"?(b.dataset.nrb==="s_rt"?"near":"0"):sel.value;let back=def;b.onclick=()=>{if(sel.value!=="nr"){back=sel.value;sel.value="nr"}else sel.value=back;busy=true;sel.dispatchEvent(new Event("change"));nrSync()};sel.addEventListener("change",nrSync)});setTimeout(nrSync,0);
-  rt.onchange=()=>{rR.set(planRows(rt.value));f.querySelector("#r_rowsW").hidden=rt.value==="none"||rt.value==="nr"};
+  rt.onchange=()=>{const old=rRows.slice(),key=r=>r.s+":"+r.a1+":"+r.a2,sk=new Set(old.filter(r=>r.skip).map(key)),nw=planRows(rt.value),have=new Set(nw.map(key));
+    rR.set(rt.value==="none"||rt.value==="nr"?[]:[...nw.map(r=>sk.has(key(r))?{...r,skip:true}:r),...old.filter(r=>r.added&&!have.has(key(r)))]);f.querySelector("#r_rowsW").hidden=rt.value==="none"||rt.value==="nr"};
   f.onsubmit=async ev=>{ev.preventDefault();
     const t=typ.value,date=f.querySelector("#s_date").value,note=f.querySelector("#s_note").value.trim(),msg=f.querySelector("#s_msg");
     const d={sid:st.id,type:t,date,t:Date.now()};
