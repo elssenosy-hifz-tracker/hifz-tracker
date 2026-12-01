@@ -233,6 +233,8 @@ function sessionMsg(st,d,lang){const ar=lang==="ar",N=s=>ar?SURAH_AR[s]:SURAH_NA
       if((nr.length&&fr.length)||((nr.length||fr.length)&&or.length)){if(nr.length)L.push(`• ${NL}: ${rt(nr)}`);if(fr.length)L.push(`• ${FL}: ${rt(fr)}`);if(or.length)L.push(`• ${ar?"مراجعة إضافية":"Extra review"}: ${rt(or)}`);L.push(`• ${ar?"أخطاء المراجعة":"Review mistakes"}: ${mist(Number(d.revMist)||0)}${g?` (${ar?GR_AR[g]||g:g})`:""}`)}
       else L.push(`• ${nr.length?NL:fr.length?FL:ar?"المراجعة":"Review"}: ${rt(R)}${tail}`)}
   }
+  if(attended(d)){const o={m:0,p:0,t:0};let known=false;for(const mk of [d.hifzMk,d.revMk])if(mk&&typeof mk==="object"){known=true;for(const k in mk){const c=KCAT[k];if(c)o[c]+=Number(mk[k])||0}}
+    if(known&&(o.p||o.t))L.push(ar?`• نوع الأخطاء: حفظ ${num(o.m)}، نطق وتشكيل ${num(o.p)}، تجويد ${num(o.t)}`:`• Kinds of mistakes: memorization ${o.m}, pronunciation ${o.p}, tajweed ${o.t}`)}
   const pos=d.to!=null?Number(d.to):Number(st.pos)||0,nx=nextClassPlan(st,pos);if(d.hifzRepeat&&hRows.length)nx.h=hRows.map(r=>({s:r.s,a1:r.a1,a2:r.a2}));
   const rs=rows=>{if(rows.length<=4)return rt(rows);const f=rows[0],l=rows[rows.length-1];return ar?`من ${N(f.s)} ${num(f.a1)} إلى ${N(l.s)} ${num(l.a2)}`:`${N(f.s)} ${f.a1} to ${N(l.s)} ${l.a2}`};
   if(nx.h.length||nx.near.length||nx.far.length){L.push(`• ${ar?"المطلوب للحصة القادمة":"For next class"}:`);
