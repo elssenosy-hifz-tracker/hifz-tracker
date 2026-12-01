@@ -428,7 +428,7 @@ function renderStudent(el,sub,st){
     <div class="head"><h3>Recent sessions</h3><button class="link" id="histBtn2">Full history</button></div>
     <div class="log">${s.mine.length?s.mine.slice(0,3).map(evRow).join(""):'<p class="muted">Nothing recorded yet. Tap "Record session" to add the first one.</p>'}</div>
   </div>
-  ${sFold("sugg","Amount suggestion",suggPanel(st))}${sFold("week7","Last 7 days",week7HTML(st))}${sFold("streak","Streak",streakPanel(st))}${sFold("ksplit","Kinds of mistakes",kindSplitHTML(st))}${sFold("strength","Surah strength",strengthPanel(st))}${sFold("pmap","Page map",pageMapHTML(st))}${typeof coveragePanel==="function"?sFold("cover","Coverage",coveragePanel(st)):""}${sFold("heart","Quran heart",heartPanel(st))}${sFold("goal","Goal",goalPanel(st))}${sFold("progress","Progress",progressPanel(st))}${sFold("journey","Journey",journeyPanel(st))}${sFold("tajweed","Tajweed",tjStudentPanel(st))}${sFold("cert","Certificates",certPanel(st))}${sFold("points","Points",pointsPanel(st))}
+  ${sFold("sugg","Amount suggestion",suggPanel(st))}${sFold("week7","Last 7 days",week7HTML(st))}${sFold("streak","Streak",streakPanel(st))}${sFold("ksplit","Kinds of mistakes",kindSplitHTML(st))}${sFold("strength","Surah strength",strengthPanel(st))}${sFold("pmap","Page map",pageMapHTML(st))}${st.archived?"":sFold("remind","Daily reminders at home",remindHTML(st))}${typeof coveragePanel==="function"?sFold("cover","Coverage",coveragePanel(st)):""}${sFold("heart","Quran heart",heartPanel(st))}${sFold("goal","Goal",goalPanel(st))}${sFold("progress","Progress",progressPanel(st))}${sFold("journey","Journey",journeyPanel(st))}${sFold("tajweed","Tajweed",tjStudentPanel(st))}${sFold("cert","Certificates",certPanel(st))}${sFold("points","Points",pointsPanel(st))}
   ${sFold("book","Mistakes to fix",`<div id="bookWrap">${errorBookPanel(st)}</div>`,/data-|class="bk/.test(errorBookPanel(st)))}`;
   wireFolds(el);
   wireBack(el);wireHeart(el,st);
@@ -443,6 +443,7 @@ function renderStudent(el,sub,st){
   {const w=el.querySelector("#waBtn");if(w)w.onclick=()=>go({name:"wa",id:st.id})}
   el.querySelector("#yrBtn").onclick=()=>go({name:"year",id:st.id});wireListen(el);
   const ub=el.querySelector("#unarchBtn");if(ub)ub.onclick=()=>setArchived(st,false);
+  wireRemind(el,st);
   {const qb=el.querySelector("#stQuiz");if(qb)qb.onclick=()=>{QZ=null;go({name:"quiz",sid:st.id})}}
   el.querySelectorAll(".pmap [data-pg]").forEach(b=>b.onclick=()=>go({name:"mushaf",id:st.id,page:Number(b.dataset.pg)}));
   {const tg=on=>async()=>{try{await setPause(st,on);busy=false;render(true)}catch(_){errToast("Not saved. Try again.")}};

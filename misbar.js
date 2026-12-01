@@ -10,7 +10,7 @@ const qzCut=(w,n)=>w.slice(0,n).join(" ")+(w.length>n?" …":"");
 function quizPool(c){const kids=students.filter(s=>s.cls===c.id),cnt=new Map();
   for(const st of kids)for(const r of memAyahs(st))for(let a=r.a1;a<=r.a2;a++){const g=SURAH_FIRST[r.s]+a-1;cnt.set(g,(cnt.get(g)||0)+1)}
   const need=Math.max(1,Math.ceil(kids.length*0.6));let pool=[...cnt].filter(([,n])=>n>=need).map(([g])=>g);if(pool.length<12)pool=[...cnt.keys()];return pool.sort((a,b)=>a-b)}
-const QZ_T=[["complete","Complete the ayah"],["next","Next ayah"],["prev","Previous ayah"],["surah","Which surah?"],["missing","Missing word"],["order","Put the ayahs in order"],["page","How does the page start?"]];
+const QZ_T=[["complete","Complete the ayah"],["next","Next ayah"],["prev","Previous ayah"],["surah","Which surah?"],["missing","Missing word"],["order","Put the ayahs in order"],["page","How does the page start?"],["juz","How does the juz start?"]];
 // one student's quiz: the ayahs he has memorized
 const stPool=st=>{const out=[];for(const r of memAyahs(st))for(let a=r.a1;a<=r.a2;a++)out.push(SURAH_FIRST[r.s]+a-1);return out.sort((a,b)=>a-b)};
 function quizQ(pool,type){if(!pool.length)return null;const P=new Set(pool),long=pool.filter(g=>ayWords(g).length>=4);
@@ -23,6 +23,9 @@ function quizQ(pool,type){if(!pool.length)return null;const P=new Set(pool),long
     if(t==="page"){const pgs=[...new Set(pool.map(g=>pageOfWord(MUS.a[g])))].filter(p=>P.has(wordAyah(MUS.p[p-1])));if(pgs.length<3)continue;const p=qzRnd(pgs),f=q=>qzCut(mw().slice(MUS.p[q-1],MUS.p[q-1]+6),5),ans=f(p);
       const o=[];for(const q of qzShuf(pgs)){if(o.length>=2)break;const v=f(q);if(q!==p&&v!==ans&&!o.includes(v))o.push(v)}if(o.length<2)continue;
       const ar=typeof AR!=="undefined"&&AR;return {t,g:wordAyah(MUS.p[p-1]),text:ar?`صفحة ${toAr(p)}`:`Page ${p}`,opts:qzShuf([ans,...o]),ans}}
+    if(t==="juz"){const js=[];for(let j=1;j<=30;j++)if(P.has(wordAyah(MUS.p[JUZ_START[j-1]-1])))js.push(j);if(js.length<1)continue;const j=qzRnd(js),f=q=>qzCut(mw().slice(MUS.p[q-1],MUS.p[q-1]+6),5),ans=f(JUZ_START[j-1]);
+      const cand=qzShuf([...js.filter(x=>x!==j).map(x=>JUZ_START[x-1]),...[...new Set(pool.map(g=>pageOfWord(MUS.a[g])))].filter(p=>!JUZ_START.includes(p))]),o=[];for(const q of cand){if(o.length>=2)break;const v=f(q);if(v!==ans&&!o.includes(v))o.push(v)}if(o.length<2)continue;
+      const ar=typeof AR!=="undefined"&&AR;return {t,g:wordAyah(MUS.p[JUZ_START[j-1]-1]),text:ar?`الجزء ${toAr(j)}`:`Juz ${j}`,opts:qzShuf([ans,...o]),ans}}
     if(t==="surah"){const g=qzRnd(pool),ans=qN(AY_SURAH[g]),o=others(g,x=>qN(AY_SURAH[x]));if(o.length<2)continue;return {t,g,text:qzCut(ayWords(g),14),opts:qzShuf([ans,...o]),ans,names:true}}
     if(t==="missing"){const c=pool.filter(g=>ayWords(g).length>=3);if(!c.length)continue;const g=qzRnd(c),w=ayWords(g),i=1+Math.floor(Math.random()*(w.length-1)),ans=w[i];
       const o=others(g,x=>{const v=ayWords(x);return v[Math.floor(Math.random()*v.length)]});if(o.length<2)continue;return {t,g,text:w.map((x,j)=>j===i?"_____":x).join(" "),opts:qzShuf([ans,...o]),ans}}
@@ -67,7 +70,7 @@ function pageMapHTML(st){const tot=pgTot(),mem=new Int16Array(606),last=new Arra
   for(const e of events)if(e.sid===st.id&&e.date>=since&&Array.isArray(e.errs))for(const x of e.errs)mis[pageOfAyah(x.s,x.a)]++;
   const kind=p=>mem[p]<tot[p]*0.5?"none":!last[p]||last[p]<since?"stale":mis[p]>=3?"bad":mis[p]===2?"weak":mis[p]===1?"good":"strong";
   let any=false;const rows=[];
-  for(let j=1;j<=30;j++){const a=j===1?1:2+20*(j-1),b=j===30?604:1+20*j;let cells="";for(let p=a;p<=b;p++){const k=kind(p);if(k!=="none")any=true;cells+=`<button type="button" class="pm ${k}" data-pg="${p}" aria-label="${p}"></button>`}rows.push(`<div class="pmr"><span>${j}</span>${cells}</div>`)}
+  for(let j=1;j<=30;j++){const a=JUZ_START[j-1],b=j===30?604:JUZ_START[j]-1;let cells="";for(let p=a;p<=b;p++){const k=kind(p);if(k!=="none")any=true;cells+=`<button type="button" class="pm ${k}" data-pg="${p}" aria-label="${p}"></button>`}rows.push(`<div class="pmr"><span>${j}</span>${cells}</div>`)}
   if(!any)return "";
   return `<div class="panel" id="pmapP"><h3>Page map</h3><p class="small muted">Each square is a page of the mushaf, one row per juz. Tap a page to open it.</p><div class="pmap">${rows.join("")}</div>
     <p class="small pmleg"><span class="pm strong"></span> <span>firm</span> <span class="pm good"></span> <span>1 mistake</span> <span class="pm weak"></span> <span>2 mistakes</span> <span class="pm bad"></span> <span>3 or more</span> <span class="pm stale"></span> <span>not heard in 60 days</span> <span class="pm none"></span> <span>not memorized</span></p>
@@ -90,3 +93,31 @@ function week7HTML(st){const days=[];let any=false;
   if(!any)return "";const mx=Math.max(1,...days.map(x=>x.h+x.r)),rd=v=>Math.round(v*10)/10;
   return `<div class="panel"><h3>Last 7 days</h3><div class="w7">${days.map(x=>`<div class="w7d"><div class="w7b">${x.att==="absent"||x.att==="excused"?`<span class="w7x">${x.att==="absent"?"absent":"excused"}</span>`:`<i class="w7h" style="height:${x.h/mx*100}%"></i><i class="w7r" style="height:${x.r/mx*100}%"></i>`}</div><b>${x.att&&x.att!=="absent"&&x.att!=="excused"?rd(x.h+x.r):"—"}</b><span>${x.d.toLocaleDateString(LOC(),{weekday:"short"})}</span></div>`).join("")}</div>
     <p class="small"><span class="kd w7hk"></span> <span>new hifz</span> <span class="kd w7rk"></span> <span>review</span> <span class="muted">(pages)</span></p></div>`}
+
+// ----- 5. daily reminders at home: a calendar file the teacher sends to the family; the phone reminds the student every day -----
+// Nothing is stored in the school's records: the times are kept on this device only, to fill the form next time.
+const RM_K=[["hifz","New hifz","الحفظ الجديد","Time for today's new hifz","حان وقت الحفظ الجديد"],["rev","Review","المراجعة","Time for today's review","حان وقت المراجعة"],["read","Reading","القراءة","Time for today's reading","حان وقت القراءة"]];
+const rmGet=st=>{try{return JSON.parse(localStorage.getItem("hifz.remind."+st.id)||"null")||{}}catch(_){return {}}};
+function remindHTML(st){const v=rmGet(st),ar=typeof AR!=="undefined"&&AR,lang=v.lang||(ar?"ar":"en");
+  return `<div class="panel" id="rmP"><h3>Daily reminders at home</h3><p class="small muted">Choose the times, then send the file to the family. Opened once on their phone, it adds the reminders to the calendar and the phone reminds the student every day.</p>
+    <div class="fields">${RM_K.map(([k,l])=>`<label>${l}<input type="time" id="rm_${k}" value="${esc(v[k]||"")}"></label>`).join("")}</div>
+    <div class="fields"><label>Days<select id="rm_days"><option value="all">Every day</option><option value="cls" ${v.days==="cls"?"selected":""}>Class days only</option></select></label>
+      <label>Language of the reminders<select id="rm_lang"><option value="ar" ${lang==="ar"?"selected":""}>العربية</option><option value="en" ${lang==="en"?"selected":""}>English</option></select></label></div>
+    <div class="actions"><button type="button" class="primary" id="rmGo">Send to the family</button><span class="small muted" id="rm_msg"></span></div></div>`}
+function remindICS(st,v){const ar=v.lang==="ar",BY=["SU","MO","TU","WE","TH","FR","SA"],days=v.days==="cls"&&(st.days||[]).length?st.days:null;
+  const tx=s=>String(s).replace(/\\/g,"\\\\").replace(/([,;])/g,"\\$1").replace(/\n/g,"\\n"),d0=iso(addDays(today(),1)).replace(/-/g,""),now=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+/,"");
+  const L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Hifz Tracker//Reminders//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH"];
+  for(const [k,en,a,den,dar] of RM_K){const t=v[k];if(!/^\d\d:\d\d$/.test(t||""))continue;const title=(ar?"متابعة الحفظ · "+a:"Hifz Tracker · "+en)+" · "+st.name;
+    L.push("BEGIN:VEVENT",`UID:hifz-${st.id}-${k}@hifz-tracker`,`DTSTAMP:${now}`,`DTSTART:${d0}T${t.replace(":","")}00`,"DURATION:PT20M",days?`RRULE:FREQ=WEEKLY;BYDAY=${days.map(d=>BY[d]).join(",")}`:"RRULE:FREQ=DAILY",
+      `SUMMARY:${tx(title)}`,`DESCRIPTION:${tx(ar?dar:den)}`,"BEGIN:VALARM","ACTION:DISPLAY",`DESCRIPTION:${tx(title)}`,"TRIGGER:PT0M","END:VALARM","END:VEVENT")}
+  L.push("END:VCALENDAR");return L.join("\r\n")+"\r\n"}
+function wireRemind(el,st){const b=el.querySelector("#rmGo");if(!b)return;const m=el.querySelector("#rm_msg");
+  el.querySelectorAll("#rmP input,#rmP select").forEach(x=>{x.addEventListener("focus",()=>busy=true);x.addEventListener("change",()=>busy=true)});
+  b.onclick=async()=>{const v={lang:el.querySelector("#rm_lang").value,days:el.querySelector("#rm_days").value};for(const [k] of RM_K)v[k]=el.querySelector("#rm_"+k).value;
+    if(!RM_K.some(([k])=>v[k])){m.textContent="Choose at least one time.";return}
+    try{localStorage.setItem("hifz.remind."+st.id,JSON.stringify(v))}catch(_){}
+    const name=`reminders-${fileSafe(st.name)}.ics`,blob=new Blob([remindICS(st,v)],{type:"text/calendar"});
+    try{const f=typeof File==="function"?new File([blob],name,{type:"text/calendar"}):null;
+      if(f&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});m.textContent="Sent.";busy=false;return}}catch(e){if(e&&e.name==="AbortError")return}
+    if(!downloads){m.textContent="Downloads are not available in this window.";return}
+    try{await downloads.save({filename:name,data:blob});m.textContent="Saved. Send the file to the family on WhatsApp.";busy=false}catch(e){m.textContent=e&&e.code==="declined"?"":"Download failed. Try again."}}}
