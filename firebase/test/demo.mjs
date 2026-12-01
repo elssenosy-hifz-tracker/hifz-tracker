@@ -790,6 +790,11 @@ try {
     o.summary = letterSummary(st).includes(L[0].b);
     document.querySelectorAll('.qmus').forEach((x) => x.remove()); document.body.classList.remove('qmus-on');
     if (mk) await db.doc('marks/' + mk.id).delete();
+    // the Mushaf page: a letter mark shows its letter and can be changed
+    busy = false; go({ name: 'mushaf', id: 's1', page: 604 }); render(true); await sleep(300);
+    const sp = document.querySelector('.mpage .w[data-w="77428"]'); if (sp) { sp.click(); await sleep(300); }
+    const ms = document.querySelector('[data-mid="k9"] .mch'); o.mushafPick = !!ms && ms.value === '4';
+    document.querySelectorAll('.sheet,.msheet,dialog').forEach((x) => { try { x.remove(); } catch (_) {} });
     busy = false; go({ name: 'list' }); render(true);
     return o;
   });
