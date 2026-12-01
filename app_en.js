@@ -315,6 +315,7 @@ function renderCore(force){
   if(view.name==="grading")return renderGrading(el,sub);
   if(view.name==="crep")return renderClassReport(el,sub);
   if(view.name==="screen")return renderScreen(el,sub);
+  if(view.name==="quiz")return renderQuiz(el,sub);
   if(view.name==="fees")return renderFees(el,sub);
   if(view.name==="place")return renderPlace(el,sub);
   const st=allStudents.find(s=>s.id===view.id);
@@ -411,7 +412,7 @@ function renderStudent(el,sub,st){
   ${s.untested.length?`<div class="banner info">${PREV.includes(s.untested[0])?`Juz ${s.untested[0]} is from earlier hifz: the student recites it all to you to confirm it. If it fails, untick its surahs in "Edit details" so they are memorized again.`:`Juz ${s.untested[0]} is complete: the student recites it all to you. If it fails, it stays in the near review for another week.`}</div>${typeof simJuzHTML==="function"?simJuzHTML(st,s.untested[0]):""}`:""}
   ${s.block>=5&&!s.consolDone.has(s.block)?`<div class="banner info">${s.block} juz complete: a consolidation week with no new hifz. The last five juz are reviewed and recited to you.</div>`:""}
   <div class="panel">
-    <h3>Today's tasks · ${fmt(today())}</h3>${!pz&&!st.archived?`<p class="small"><button type="button" class="sm" id="pauseOn">Review only: pause new hifz</button></p>`:""}
+    <h3>Today's tasks · ${fmt(today())}</h3>${retestLine(st)}${!pz&&!st.archived?`<p class="small"><button type="button" class="sm" id="pauseOn">Review only: pause new hifz</button></p>`:""}
     <div class="tasks">
       <div class="task new"><span class="k">New hifz${p.isHifz?"":" (not a hifz day)"}</span><span class="v">${s.block>=5&&!s.consolDone.has(s.block)&&p.isHifz?'<span class="chip info">Consolidation week: suggested no new hifz</span> ':""}${p.isHifz?p.neu:p.brk&&p.brk.includes("no new hifz")?'<span class="muted">Paused for the break</span>':rangeText(st.pos,p.end)+' <span class="muted small">on the next hifz day</span>'}${st.pos<TOTAL?listenBtn(pieces(st.pos,p.end),"New hifz"):""}</span></div>
       <div class="task"><span class="k">Yesterday's portion, by heart</span><span class="v">${p.yest}${st.pos>0?listenBtn(pieces(stBack(st.pos,st.amount,1),st.pos),"Yesterday's portion"):""}</span></div>
@@ -427,7 +428,7 @@ function renderStudent(el,sub,st){
     <div class="head"><h3>Recent sessions</h3><button class="link" id="histBtn2">Full history</button></div>
     <div class="log">${s.mine.length?s.mine.slice(0,3).map(evRow).join(""):'<p class="muted">Nothing recorded yet. Tap "Record session" to add the first one.</p>'}</div>
   </div>
-  ${sFold("sugg","Amount suggestion",suggPanel(st))}${sFold("streak","Streak",streakPanel(st))}${sFold("strength","Surah strength",strengthPanel(st))}${typeof coveragePanel==="function"?sFold("cover","Coverage",coveragePanel(st)):""}${sFold("heart","Quran heart",heartPanel(st))}${sFold("goal","Goal",goalPanel(st))}${sFold("progress","Progress",progressPanel(st))}${sFold("journey","Journey",journeyPanel(st))}${sFold("tajweed","Tajweed",tjStudentPanel(st))}${sFold("cert","Certificates",certPanel(st))}${sFold("points","Points",pointsPanel(st))}
+  ${sFold("sugg","Amount suggestion",suggPanel(st))}${sFold("streak","Streak",streakPanel(st))}${sFold("strength","Surah strength",strengthPanel(st))}${sFold("pmap","Page map",pageMapHTML(st))}${typeof coveragePanel==="function"?sFold("cover","Coverage",coveragePanel(st)):""}${sFold("heart","Quran heart",heartPanel(st))}${sFold("goal","Goal",goalPanel(st))}${sFold("progress","Progress",progressPanel(st))}${sFold("journey","Journey",journeyPanel(st))}${sFold("tajweed","Tajweed",tjStudentPanel(st))}${sFold("cert","Certificates",certPanel(st))}${sFold("points","Points",pointsPanel(st))}
   ${sFold("book","Mistakes to fix",`<div id="bookWrap">${errorBookPanel(st)}</div>`,/data-|class="bk/.test(errorBookPanel(st)))}`;
   wireFolds(el);
   wireBack(el);wireHeart(el,st);
@@ -442,6 +443,7 @@ function renderStudent(el,sub,st){
   {const w=el.querySelector("#waBtn");if(w)w.onclick=()=>go({name:"wa",id:st.id})}
   el.querySelector("#yrBtn").onclick=()=>go({name:"year",id:st.id});wireListen(el);
   const ub=el.querySelector("#unarchBtn");if(ub)ub.onclick=()=>setArchived(st,false);
+  el.querySelectorAll(".pmap [data-pg]").forEach(b=>b.onclick=()=>go({name:"mushaf",id:st.id,page:Number(b.dataset.pg)}));
   {const tg=on=>async()=>{try{await setPause(st,on);busy=false;render(true)}catch(_){errToast("Not saved. Try again.")}};
    const on=el.querySelector("#pauseOn");if(on)on.onclick=tg(true);const off=el.querySelector("#pauseOff");if(off)off.onclick=tg(false)}
   wireFix(el,st);wirePoints(el,st);
@@ -1029,11 +1031,20 @@ function errSurahs(st){useOrder(st);const set=new Set();
   pieces(0,Math.min(TOTAL,stEnd(st.pos,st.amount,7))).forEach(p=>set.add(p.s));
   for(const[a,b]of PREV_R)globalPieces(a,b,[]).forEach(p=>set.add(p.s));
   return SEQ_SURAHS.filter(s=>set.has(s))}
+// the sessions where the teacher heard the student (not buddies): [date, rows {s,a1,a2}] for review and new hifz
+function heardDates(st){return keepOrder(()=>{useOrder(st);const out=[];for(const e of events){if(e.sid!==st.id||e.type!=="session"||!attended(e))continue;
+  const h=(e.hifzRows||[]).length?e.hifzRows:Number(e.hifzLines)>0&&e.from!=null&&e.to!=null?pieces(Number(e.from),Number(e.to)):[];const R=[...(e.revRows||[]),...h];if(R.length)out.push([e.date,R])}return out})}
+// A mistake place is held once the teacher has heard it 3 times on later days (later sessions that covered the ayah with no new mistake there).
 function errorBook(st){const map=new Map(),fixed=new Set(st.fixed||[]);
   const get=(s,a)=>{const k=s+":"+a;let r=map.get(k);if(!r){r={k,s,a,count:0,kinds:new Set(),last:"",words:new Map()};map.set(k,r)}return r};
   for(const m of marks)if(m.sid===st.id&&!m.fixed){const p=wordPlace(m.w),r=get(p.s,p.a);r.count++;r.kinds.add(m.k);if(m.date>r.last)r.last=m.date;const o=r.words.get(m.w)||{n:0,k:m.k};o.n++;o.k=m.k;r.words.set(m.w,o)}
   events.filter(e=>e.sid===st.id&&Array.isArray(e.errs)).forEach(e=>e.errs.forEach(x=>{const r=get(x.s,x.a);r.count++;r.kinds.add(x.k);if(e.date>r.last)r.last=e.date}));
-  return [...map.values()].map(r=>({...r,fixed:fixed.has(r.k)})).sort((a,b)=>(b.count-a.count)||b.last.localeCompare(a.last))}
+  const H=map.size?heardDates(st):[];
+  for(const r of map.values()){const ds=new Set();for(const[d,R]of H)if(d>r.last&&R.some(x=>x.s===r.s&&r.a>=(x.a1||1)&&r.a<=(x.a2||999)))ds.add(d);r.clean=ds.size;r.held=ds.size>=3}
+  return [...map.values()].map(r=>({...r,manual:fixed.has(r.k),fixed:fixed.has(r.k)||r.held})).sort((a,b)=>(b.count-a.count)||b.last.localeCompare(a.last))}
+// open mistake places to hear again, most frequent first, with how many clean recitations they have of 3
+function retestLine(st){const L=errorBook(st).filter(r=>!r.fixed).slice(0,5);if(!L.length)return "";
+  return `<p class="small rtest"><b>Hear again today:</b> ${L.map(r=>`<bdi>${esc(errPlace(r))}</bdi> <span class="muted">${r.clean}/3</span>`).join(" · ")}</p>`}
 const errPlace=x=>`${SURAH_NAMES[x.s]} ${x.a}`;
 function errsBlock(st){
   const ss=errSurahs(st);
@@ -1062,12 +1073,13 @@ function errorBookPanel(st){
   const rep=book.filter(r=>r.count>=2&&!r.fixed).length,open=book.filter(r=>!r.fixed),done=book.filter(r=>r.fixed);
   const card=r=>`<div class="bk${r.fixed?" fx":""}"><div class="bkh"><b>${errPlace(r)}</b><span class="small muted">${r.count} ${r.count===1?"time":"times"} · ${[...r.kinds].map(k=>ERR_KINDS[k]||k).join(", ")} · last ${fmtShort(r.last)}</span></div>
     <div class="bkt" dir="rtl">${bookAyah(r)}</div>${r.words.size?"":`<p class="small muted">Recorded by ayah only, not by word. Tap the word in the mushaf next time to see it here.</p>`}
-    <div class="bka">${r.fixed?'<span class="chip ok">Fixed</span>':r.count>=2?'<span class="chip warn">Needs a rule</span>':""}<button class="link small" data-bkmus="${r.s}:${r.a}">📖 Open in mushaf</button><button class="link small" data-fix="${r.k}">${r.fixed?"Undo":"Mark fixed"}</button></div></div>`;
+    <div class="bka">${r.held&&!r.manual?'<span class="chip ok">Held: recited clean 3 times</span>':r.fixed?'<span class="chip ok">Fixed</span>':(r.count>=2?'<span class="chip warn">Needs a rule</span>':"")+(r.clean?` <span class="chip">Clean ${r.clean} of 3</span>`:"")}<button class="link small" data-bkmus="${r.s}:${r.a}">📖 Open in mushaf</button>${r.held&&!r.manual?"":`<button class="link small" data-fix="${r.k}">${r.fixed?"Undo":"Mark fixed"}</button>`}</div></div>`;
   return `<div class="panel" id="bookP"><div class="head"><h3>Mistakes notebook</h3><span class="small muted">${open.length} places${rep?` · ${rep} need a rule`:""}</span></div>
     <p class="small muted">The exact words he got wrong are coloured: red forgot, yellow mixed up, blue tajweed, purple self-corrected. A small number means it happened more than once.</p>
     ${letterSummary(st)}
     ${open.slice(0,40).map(card).join("")}
     ${done.length?`<details><summary class="small">${done.length} fixed places</summary>${done.slice(0,40).map(card).join("")}</details>`:""}
+    <p class="small muted">A place is held by itself once you hear it clean 3 times on later days.</p>
     <p class="note">A place that goes wrong twice gets a rule (dabt): alphabetical order, the only ayah, waw before fa, link to the surah name, or the addition comes in the later place. Mark it fixed once it holds.</p></div>`}
 function wireFix(el,st){injectFont();el.querySelectorAll("[data-bkmus]").forEach(b=>b.onclick=()=>{const[x,y]=b.dataset.bkmus.split(":").map(Number);go({name:"mushaf",id:st.id,page:pageOfAyah(x,y)})});el.querySelectorAll("[data-fix]").forEach(b=>b.onclick=async()=>{const k=b.dataset.fix,f=new Set(st.fixed||[]);f.has(k)?f.delete(k):f.add(k);try{await db.doc("students/"+st.id).update({fixed:[...f]})}catch(_){}})}
 

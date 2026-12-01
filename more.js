@@ -51,7 +51,7 @@ function renderScreen(el,sub){const c=classes.find(x=>x.id===view.id);if(!c){vie
   const top=pts.slice(0,5),max=Math.max(1,...top.map(x=>x.p)),star=pts[0]&&pts[0].p>0?pts[0]:null,stk=pts.slice().sort((a,b)=>b.s-a.s)[0];
   const hv=classHeartView(c,from,to),full=hv.fr?null:null;
   sub.textContent="Class screen · "+c.name;
-  el.innerHTML=`${backBtn("Class report",{name:"crep",id:c.id})}<div class="actions"><button id="scrFull" class="primary">Full screen</button></div>
+  el.innerHTML=`${backBtn("Class report",{name:"crep",id:c.id})}<div class="actions"><button id="scrFull" class="primary">Full screen</button><button id="scrQuiz">▶ Class quiz</button></div>
   <div class="scr" id="scrBox"><div class="scrhead"><b>${esc(c.name)}</b><span>This week · ${fmtShort(from)} – ${fmtShort(to)}</span></div>${(()=>{const ids=new Set(kids.map(s=>s.id)),w0=iso(addDays(today(),-6)),P=events.filter(e=>e.type==="test"&&e.result==="pass"&&ids.has(e.sid)&&e.date>=w0).sort((a,b)=>b.date.localeCompare(a.date));
     return P.map(e=>{const s=kids.find(k=>k.id===e.sid);return `<div class="scrcel" data-noar>🎉 ${AR?`مبروك! ${esc(s.name)} أتمّ الجزء ${e.juz}`:`Well done! ${esc(s.name)} completed juz ${e.juz}`}</div>`}).join("")})()}${challengeCard(c,true)}
   <div class="scrgrid">${c.adult||c.hideRank?"":`<div><h4>Points this week</h4>${top.length?top.map((x,i)=>`<div class="lb"><span class="rk">${i+1}</span><span class="nm">${esc(x.st.name)}${flameChip(x.st)}</span><span class="lbar"><i style="width:${Math.max(0,x.p)/max*100}%"></i></span><b>${x.p}</b></div>`).join(""):'<p>No students yet.</p>'}
@@ -59,6 +59,7 @@ function renderScreen(el,sub){const c=classes.find(x=>x.id===view.id);if(!c){vie
   ${stk&&stk.s>0?`<div class="star stk">${FLAME} Longest ready streak: <b>${esc(stk.st.name)}</b> · ${stk.s} classes</div>`:""}</div>`}
   <div class="hc"><h4>Class heart</h4><canvas id="scrHeart" style="width:100%;max-width:520px;border-radius:10px"></canvas><p>${hv.full!=null?"":""}${(()=>{let n=0;for(let s=0;s<114;s++)if(hv.col[s]&&hv.col[s]!==null)n++;return n})()} surahs memorized by someone in the class</p></div></div></div>`;
   wireBack(el);const cv=el.querySelector("#scrHeart");heartFont().then(()=>heartDraw(cv,hv,Math.min(3000,Math.max(600,cv.parentElement.clientWidth*(window.devicePixelRatio||1)*1.5))));
+  el.querySelector("#scrQuiz").onclick=()=>{QZ=null;go({name:"quiz",id:c.id})};
   el.querySelector("#scrFull").onclick=()=>{const b=el.querySelector("#scrBox");try{(b.requestFullscreen||b.webkitRequestFullscreen).call(b)}catch(e){}}}
 
 // ----- 4. parent progress card (PDF) -----

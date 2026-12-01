@@ -835,6 +835,38 @@ try {
     await page.evaluate(() => document.getElementById('psPrev').remove());
   }
 
+  // ideas from Misbar Quran: class quiz, mistakes that clear after 3 clean recitations, page map
+  const mb = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+    const c = classes.find((x) => students.some((s) => s.cls === x.id)), pool = quizPool(c);
+    o.pool = pool.length > 10;
+    o.types = QZ_T.every(([t]) => !!quizQ(pool, t));
+    const q = (() => { for (let i = 0; i < 20; i++) { const x = quizQ(pool, 'complete'); if (x) return x; } })(), full = ayWords(q.g).join(' ');
+    o.right = full.startsWith(q.text.replace(' …', '')) && full.includes(q.ans.replace(' …', '')) && q.opts.includes(q.ans) && q.opts.length === 3;
+    const nx = quizQ(pool, 'next'); o.next = ayWords(nx.g + 1).join(' ').startsWith(nx.ans.replace(' …', ''));
+    busy = false; go({ name: 'screen', id: c.id }); render(true); await sleep(200);
+    document.getElementById('scrQuiz').click(); await sleep(300);
+    o.screen = view.name === 'quiz' && !!document.querySelector('#qzBox .qzh');
+    document.getElementById('qzShow').click(); await sleep(100); o.shown = !!document.querySelector('#qzBox .qzopt.ok, #qzBox .qzo .chip.ok');
+    document.getElementById('qzNext').click(); await sleep(100); o.second = /Question 2 of 10/.test(document.getElementById('qzBox').textContent);
+    busy = false; go({ name: 'list' }); render(true);
+    // a mistake place heard clean on 3 later days is held by itself
+    const st = students[0], d = (n) => iso(addDays(today(), -n)), w = ayahWord(110, 2), tmp = [];
+    marks.push({ id: 'tmpM', sid: st.id, w, k: 'forgot', date: d(10), t: 1 });
+    for (const n of [9, 8]) { const e = { id: 'tmpE' + n, sid: st.id, type: 'session', att: 'present', date: d(n), revType: 'near', revRows: [{ s: 110, a1: 1, a2: 5 }] }; events.push(e); tmp.push(e); }
+    let r = errorBook(st).find((x) => x.s === 110 && x.a === 2); o.partial = !!r && r.clean === 2 && !r.fixed && retestLine(st).includes('/3');
+    const e7 = { id: 'tmpE7', sid: st.id, type: 'session', att: 'present', date: d(7), revType: 'near', revRows: [{ s: 110, a1: 1, a2: 5 }] }; events.push(e7); tmp.push(e7);
+    r = errorBook(st).find((x) => x.s === 110 && x.a === 2); o.held = !!r && r.clean === 3 && r.held && r.fixed && !retestLine(st).includes(errPlace(r));
+    marks.splice(marks.findIndex((m) => m.id === 'tmpM'), 1); for (const e of tmp) events.splice(events.indexOf(e), 1);
+    // page map on the student page
+    busy = false; go({ name: 'student', id: 's1' }); render(true); await sleep(200);
+    const pm = document.querySelectorAll('.pmap .pm'); o.map = pm.length === 604 && document.querySelectorAll('.pmap .pm.strong, .pmap .pm.good, .pmap .pm.weak, .pmap .pm.bad').length > 0;
+    document.querySelector('.pmap [data-pg="604"]').click(); await sleep(200); o.open = view.name === 'mushaf' && Number(view.page) === 604;
+    busy = false; go({ name: 'list' }); render(true);
+    return o;
+  });
+  ok('Misbar ideas: class quiz on the class screen, a mistake held after 3 clean recitations, page map', Object.values(mb).every((v) => v === true), JSON.stringify(mb));
+
   // reset
   page.once('dialog', (d) => d.accept());
   await reloadBy(() => page.click('#hifzDemoReset'));
