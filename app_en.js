@@ -109,7 +109,10 @@ function lastAyahOf(pos){if(pos<=0)return null;const ps=pieces(Math.max(0,pos-0.
 
 // ---------- helpers ----------
 const DAY_NAMES=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-const FAR_DAYS=[3,5,7,10,15];const farDaysOf=st=>FAR_DAYS.includes(Number(st&&st.farDays))?Number(st.farDays):7;
+const FAR_DAYS=[3,5,7,10,15,20,25,30];const FAR_PAGES=[[20,"A juz a day"],[10,"Half a juz a day"],[5,"A quarter juz a day"]];
+// far review cycle in days: a fixed number of days, or, with farPages, as many days as the memorized pages take at that amount a day
+const farDaysOf=st=>{const fp=Number(st&&st.farPages);if(fp>0){const pg=((Number(st.pos)||0)+PREV_LINES)/LINES;return Math.max(1,Math.ceil(pg/fp))}return FAR_DAYS.includes(Number(st&&st.farDays))?Number(st.farDays):7};
+const farOf=v=>String(v||"").startsWith("p")?{farPages:Number(String(v).slice(1))}:{farDays:Number(String(v).replace(/^d/,""))||7,farPages:null};
 const AMOUNTS=[[1,"1 line"],[2,"2 lines"],[3,"3 lines"],[4,"4 lines"],[5,"5 lines"],[6,"6 lines"],[7.5,"Half a page"],[10,"10 lines"],[15,"1 page"],[22.5,"1.5 pages"],[30,"2 pages"],[-4,"1 rub' (quarter hizb)"],[-1,"1 surah"]];
 const amountLabel=v=>(AMOUNTS.find(a=>a[0]===v)||[0,v+" lines"])[1];
 const GRADES=["Excellent","Very good","Good","Pass","Repeat"];
@@ -269,7 +272,7 @@ function status(st,evs){
   const book=errorBook(st),needRule=book.filter(r=>r.count>=2&&!r.fixed).length;
   if(needRule)chips.push(["warn",`${needRule} mistake ${needRule===1?"place needs":"places need"} a rule`]);
   if(monthlyDue(st,mine))chips.push(["info","Monthly test due"]);
-  const brNow=breakFor(st,today());if(brNow)chips.push(["plain",`On break: ${esc(brNow.note||"holiday")}`]);
+  const brNow=breakFor(st,today());if(brNow)chips.push(["plain",brNow.own?"Review only":`On break: ${esc(brNow.note||"holiday")}`]);
   if(!chips.some(c=>c[0]!=="plain"))chips.push(["ok","On track"]);
   return {chips,mine,sessions,lastHifz,done,passed,untested,block,consolDone,abs30};
 }
@@ -383,7 +386,7 @@ async function setAttendance(sid,date,att,arr){
 
 // ---------- student ----------
 function renderStudent(el,sub,st){
-  const s=status(st,events),p=dayPlan(st,today(),st.pos);
+  const s=status(st,events),p=dayPlan(st,today(),st.pos),pz=pauseOf(st,today());
   const pct=Math.round((st.pos+PREV_LINES)/ALL*1000)/10,cj=currentJuz(st.pos),la=lastAyahOf(st.pos);
   sub.textContent=`${clsName(st.cls)?clsName(st.cls)+" · ":""}${orderName()} · ${amountLabel(st.amount)} · review all in ${farDaysOf(st)} days · hifz days: ${[6,0,1,2,3,4,5].filter(d=>st.days.includes(d)).map(d=>DAY_NAMES[d]).join(", ")}`;
   const pres=s.sessions.filter(e=>daysBetween(parse(e.date),today())<30);
@@ -401,13 +404,14 @@ function renderStudent(el,sub,st){
   ${st.archived?`<div class="banner warn">${esc(st.name)} is archived since ${fmtShort(st.archived)}: hidden from the lists and reports. <button class="primary adminonly" id="unarchBtn">Restore student</button></div>`:""}
   ${s.done.length>=30?`<div class="banner ok">${esc(st.name)} has completed the whole Quran. <button class="primary" id="khatmCert" ${downloads?"":"hidden"}>Download khatm certificate</button> <span class="small muted" id="k_msg"></span></div>`:""}
   ${backBanner(st)}
-  ${p.brk?`<div class="banner info">On break: ${esc(p.brk)}. Near and far review carry on as usual.</div>`:""}
+  ${pz?`<div class="banner info pauseb"><b>Review only since ${fmtShort(pz.date)}:</b> no new hifz until you resume. <button type="button" class="sm" id="pauseOff">Resume new hifz</button></div>`:""}
+  ${p.brk&&!pz?`<div class="banner info">On break: ${esc(p.brk)}. Near and far review carry on as usual.</div>`:""}
   ${p.away?`<div class="banner info awayb"><b>Back after ${p.away} days away.</b> Start lighter: review first, then half a portion of new hifz.</div>`:""}
   ${s.lastHifz&&s.lastHifz.hifzMist/Math.max(1,pagesOf(s.lastHifz.hifzLines))>3?`<div class="banner warn">Last recitation had ${s.lastHifz.hifzMist} mistakes in ${pagesOf(s.lastHifz.hifzLines)} pages, more than 3 per page. Reduce the new amount until it settles.</div>`:""}
   ${s.untested.length?`<div class="banner info">${PREV.includes(s.untested[0])?`Juz ${s.untested[0]} is from earlier hifz: the student recites it all to you to confirm it. If it fails, untick its surahs in "Edit details" so they are memorized again.`:`Juz ${s.untested[0]} is complete: the student recites it all to you. If it fails, it stays in the near review for another week.`}</div>${typeof simJuzHTML==="function"?simJuzHTML(st,s.untested[0]):""}`:""}
   ${s.block>=5&&!s.consolDone.has(s.block)?`<div class="banner info">${s.block} juz complete: a consolidation week with no new hifz. The last five juz are reviewed and recited to you.</div>`:""}
   <div class="panel">
-    <h3>Today's tasks · ${fmt(today())}</h3>
+    <h3>Today's tasks · ${fmt(today())}</h3>${!pz&&!st.archived?`<p class="small"><button type="button" class="sm" id="pauseOn">Review only: pause new hifz</button></p>`:""}
     <div class="tasks">
       <div class="task new"><span class="k">New hifz${p.isHifz?"":" (not a hifz day)"}</span><span class="v">${s.block>=5&&!s.consolDone.has(s.block)&&p.isHifz?'<span class="chip info">Consolidation week: suggested no new hifz</span> ':""}${p.isHifz?p.neu:p.brk&&p.brk.includes("no new hifz")?'<span class="muted">Paused for the break</span>':rangeText(st.pos,p.end)+' <span class="muted small">on the next hifz day</span>'}${st.pos<TOTAL?listenBtn(pieces(st.pos,p.end),"New hifz"):""}</span></div>
       <div class="task"><span class="k">Yesterday's portion, by heart</span><span class="v">${p.yest}${st.pos>0?listenBtn(pieces(stBack(st.pos,st.amount,1),st.pos),"Yesterday's portion"):""}</span></div>
@@ -438,6 +442,8 @@ function renderStudent(el,sub,st){
   {const w=el.querySelector("#waBtn");if(w)w.onclick=()=>go({name:"wa",id:st.id})}
   el.querySelector("#yrBtn").onclick=()=>go({name:"year",id:st.id});wireListen(el);
   const ub=el.querySelector("#unarchBtn");if(ub)ub.onclick=()=>setArchived(st,false);
+  {const on=el.querySelector("#pauseOn");if(on)on.onclick=async()=>{try{await db.collection("events").add({sid:st.id,type:"pause",date:iso(today()),until:"",t:Date.now(),...stampRec()});busy=false;render(true)}catch(_){errToast("Not saved. Try again.")}};
+   const off=el.querySelector("#pauseOff");if(off)off.onclick=async()=>{const z=pauseOf(st,today());if(!z)return;try{if(z.date>=iso(today()))await db.doc("events/"+z.id).delete();else await db.doc("events/"+z.id).update({until:iso(addDays(today(),-1))});busy=false;render(true)}catch(_){errToast("Not saved. Try again.")}}}
   wireFix(el,st);wirePoints(el,st);
   wireDeletes(el,st);
   studentTabs(el);
@@ -484,6 +490,7 @@ function evBody(e){
   if(e.type==="consol")return `<b>Consolidation week</b> after ${e.block} juz`;
   if(e.type==="emergency")return `<span class="chip warn">Emergency day</span> near review only${e.note?" · "+esc(e.note):""}`;
   if(e.type==="makeup")return `<span class="chip info">Makeup day</span>${e.note?" "+esc(e.note):""}`;
+  if(e.type==="pause")return `<span class="chip info">Review only</span> <span>no new hifz</span>${e.until?` <span>until ${fmtShort(e.until)}</span>`:""}${e.note?" · "+esc(e.note):""}`;
   if(e.type==="note")return `<b>Note:</b> ${esc(e.text)}`;
   if(e.type==="points")return `<span class="chip ${e.pts<0?"bad":"pts"}">${sgn(Number(e.pts)||0)} pts</span> ${esc(e.reason||"Points from the teacher")}`;
   if(e.type==="tasmee")return `Recitation ${pagesOf(e.lines||0)} p · ${e.mistakes||0} mistakes${e.note?" · "+esc(e.note):""}`;
@@ -541,13 +548,14 @@ function renderSession(el,sub,st){
   const dup=dupOf&&!view.addMore?dupOf:null;
   if(dup&&dup.from!=null)st={...st,pos:dup.from};
   const exToday=events.find(x=>x.type==="session"&&x.sid===st.id&&x.date===iso(today())&&!x.hifzLines&&!x.revType);
-  const p=dayPlan(st,today(),st.pos), ends=plannedEnds(st), wk=st.days.length, away=dup?0:awayDays(st,today()), light=away?lightEnd(st):null;
+  const p=dayPlan(st,today(),st.pos), ends=plannedEnds(st), wk=st.days.length, paused=(()=>{const b=breakFor(st,today());return !!(b&&b.mode==="pause")})(), away=dup||paused?0:awayDays(st,today()), light=away?lightEnd(st):null;
   sub.textContent="Record session · "+st.name;
   el.innerHTML=`
   ${backBtn(esc(st.name),{name:"student",id:st.id})}
   <form class="panel" id="sForm">
     ${dup?`<div class="banner warn" id="dupBox"><b>Already recorded today:</b> ${esc([dup.hifzText&&"Hifz "+dup.hifzText,dup.revText&&"Review "+dup.revText].filter(Boolean).join(" · ")||"session")}. Saving this form <b>replaces</b> that record and puts the hifz position back to where it was before it. <button type="button" class="sm" id="dupAdd">Add a second record instead</button></div>`:""}
     ${guideBox()}
+    ${paused?`<div class="banner info pauseb">Review only: no new hifz for now.</div>`:""}
     ${away?`<div class="banner info awayb"><b>Back after ${away} days away.</b> Start lighter: review first, then half a portion of new hifz.</div>`:""}
     <div class="fields">
       <label>Date<input type="date" id="s_date" value="${iso(today())}" required></label>
@@ -565,7 +573,7 @@ function renderSession(el,sub,st){
         <label id="nrWhyL" hidden>Why not recited?<select id="s_nrwhy">${Object.entries(NR_WHY).map(([k,v])=>`<option value="${k}" ${dup&&dup.nrWhy===k?"selected":""}>${v}</option>`).join("")}</select></label>
         <h3 class="sec">New hifz <button type="button" class="sm nrbtn" data-nrb="s_hifz">Did not recite</button></h3>
         <div class="fields">
-          <label>Recited<select id="s_hifz"><option value="0">Nothing new</option><option value="nr">Not ready (did not recite)</option>${light!=null?`<option value="${light}" selected>Lighter start, half a portion: ${rangeText(st.pos,light)}</option>`:""}${ends.map((e,i)=>`<option value="${e}" ${light==null&&i===Math.min(wk,ends.length)-1?"selected":""}>${i+1===1?"1 day's portion":`${i+1} days' portions`}: ${rangeText(st.pos,e)}</option>`).join("")}<option value="custom">Other: choose surahs…</option></select></label>
+          <label>Recited<select id="s_hifz"><option value="0" ${paused?"selected":""}>Nothing new</option><option value="nr">Not ready (did not recite)</option>${light!=null?`<option value="${light}" selected>Lighter start, half a portion: ${rangeText(st.pos,light)}</option>`:""}${ends.map((e,i)=>`<option value="${e}" ${!paused&&light==null&&i===Math.min(wk,ends.length)-1?"selected":""}>${i+1===1?"1 day's portion":`${i+1} days' portions`}: ${rangeText(st.pos,e)}</option>`).join("")}<option value="custom">Other: choose surahs…</option></select></label>
           <label>Hifz mistakes<input type="number" id="s_hm" min="0" value="0" inputmode="numeric"></label>
           <label>Grade<select id="s_hg">${GRADES.map(g=>`<option value="${g}">${g}</option>`).join("")}</select><span class="small muted autog" id="s_hgx"></span></label>
         </div>
@@ -700,7 +708,7 @@ function renderSession(el,sub,st){
     }catch(e){f._saving=false;sbtns.forEach(b=>b.disabled=false);msg.classList.add("errm");msg.setAttribute("role","alert");msg.textContent=evOk?"The record was saved, but the student's position was not updated. Tap Save again (it will not make a second record).":"Not saved. Check your connection and try again.";return}
     busy=false;if(f.dataset.quick&&t==="session")go({name:"saved",id:st.id,d});else go({name:"student",id:st.id});
   };
-  if(!view.pre)quickSession(el,f,st,{hs,rt,hR,rR,hRows,rRows,planRows,ends,wk,dup,light,sync,errs,errDraw});
+  if(!view.pre)quickSession(el,f,st,{hs,rt,hR,rR,hRows,rRows,planRows,ends,wk,dup,light,paused,sync,errs,errDraw});
 }
 
 // ---------- history ----------
@@ -768,7 +776,7 @@ function renderForm(el,sub,st){
       <label>Reading starts at page<input type="number" id="f_rstart" min="1" max="604" value="${Number(st.readStart)||1}" inputmode="numeric"></label>
       <label>Reading starts on<input type="date" id="f_rfrom" value="${st.readFrom||st.start||""}"></label>
       <label>Daily amount Hifz<select id="f_amount">${AMOUNTS.map(a=>`<option value="${a[0]}" ${a[0]===st.amount?"selected":""}>${a[1]}</option>`).join("")}</select></label>
-      <label>Review everything memorized in<select id="f_far">${FAR_DAYS.map(d=>`<option value="${d}" ${d===farDaysOf(st)?"selected":""}>${d} days</option>`).join("")}</select></label>
+      <label>Review everything memorized in<select id="f_far">${FAR_DAYS.map(d=>`<option value="d${d}" ${!(Number(st&&st.farPages)>0)&&d===farDaysOf(st)?"selected":""}>${d} days</option>`).join("")}${FAR_PAGES.map(([n,l])=>`<option value="p${n}" ${Number(st&&st.farPages)===n?"selected":""}>${l}</option>`).join("")}</select></label>
       <label>Start date<input type="date" id="f_start" value="${st.start}"></label>
       <label>Parent's WhatsApp number<input type="tel" id="f_phone" value="${esc(st.phone||"")}" placeholder="with country code, e.g. +20 100 123 4567" autocomplete="off"></label>
     </div>${tchAdd?`<div class="panel tight" id="f_newg" ${st.cls==="__new"?"":"hidden"}><p class="small muted lbl">＋ New group</p>
@@ -816,7 +824,7 @@ function renderForm(el,sub,st){
     if(newG&&!ngName){msg.textContent="Write the group name.";f.querySelector("#ng_name").focus();return}
     const s=Number(sel.value);let pos=0;const prevS=prevVal(),startS=Number(s0el.value);useOrder({order:ord.value,prevS,startS});
     if(s>=0){const a=Math.min(QD.verses[s],Math.max(1,Number(ay.value)||QD.verses[s]));pos=posAfterAyah(s,a)}
-    const data={name:f.querySelector("#f_name").value.trim(),cls:f.querySelector("#f_cls").value,order:ord.value,startS,prevS,prev:[],amount:Number(f.querySelector("#f_amount").value),farDays:Number(f.querySelector("#f_far").value),readPages:Number(f.querySelector("#f_read").value),readStart:Math.min(604,Math.max(1,Number(f.querySelector("#f_rstart").value)||1)),readFrom:(f.querySelector("#f_rfrom")||{}).value||null,start:f.querySelector("#f_start").value||iso(today()),phone:f.querySelector("#f_phone").value.trim(),days,pos};
+    const data={name:f.querySelector("#f_name").value.trim(),cls:f.querySelector("#f_cls").value,order:ord.value,startS,prevS,prev:[],amount:Number(f.querySelector("#f_amount").value),...farOf(f.querySelector("#f_far").value),readPages:Number(f.querySelector("#f_read").value),readStart:Math.min(604,Math.max(1,Number(f.querySelector("#f_rstart").value)||1)),readFrom:(f.querySelector("#f_rfrom")||{}).value||null,start:f.querySelector("#f_start").value||iso(today()),phone:f.querySelector("#f_phone").value.trim(),days,pos};
     if(isNew)data.created=iso(today());
     if(!isNew){const newL=pos+PREV_LINES;useOrder(st);const oldL=(Number(st.pos)||0)+PREV_LINES;useOrder({order:ord.value,prevS,startS});
       if(s>=0&&prevS.includes(s)&&f.dataset.pc!=="2"){f.dataset.pc="2";msg.textContent=`${SURAH_NAMES[s]} is ticked as memorized before. "Reached" should be the last place memorized in the program. Fix it, or tap Save again to keep it.`;return}
@@ -998,7 +1006,14 @@ const fileSafe=s=>String(s).replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-|-$/g,"")
 const PRINT_CSS="body{font-family:Georgia,'Times New Roman',serif;margin:24px;color:#111}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:18px 0 6px}p{margin:0 0 8px;font-size:13px}table{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:8px}th,td{border:1px solid #444;padding:5px;text-align:left;vertical-align:top}th{background:#eee}.muted{color:#555}.chip{font-weight:bold}@page{size:A4;margin:14mm}";
 
 // ---------- mistakes notebook ----------
-const ERR_KINDS={forgot:"Forgot",prompt:"Prompted",mix:"Mixed up",tajweed:"Tajweed",hesitate:"Hesitation",other:"Other"};
+const ERR_KINDS={forgot:"Forgot",prompt:"Prompted",mix:"Mixed up",tajweed:"Tajweed",letter:"Letter (makhraj)",haraka:"Vowel (haraka)",hesitate:"Hesitation",other:"Other"};
+// the letters of a word as tapped for a letter or vowel mistake: base letter (b) and the letter with its marks (c)
+const AR_MARK_RE=/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF]/,AR_LETTER_RE=/[\u0621-\u064A\u0671-\u06D3]/;
+function wordLetters(w){const t=String((typeof mw==="function"?mw()[w]:"")||""),out=[];for(const ch of t){if(AR_MARK_RE.test(ch)){if(out.length)out[out.length-1].c+=ch}else if(AR_LETTER_RE.test(ch))out.push({b:ch,c:ch})}return out.map((x,i)=>({...x,i}))}
+// which letters and vowels a student gets wrong most (from marks with a chosen letter)
+function letterSummary(st){const L=new Map(),V=new Map();for(const m of marks){if(m.sid!==st.id||!m.l)continue;if(m.k==="letter")L.set(m.l,(L.get(m.l)||0)+1);else if(m.k==="haraka")V.set(m.l,(V.get(m.l)||0)+1)}
+  if(!L.size&&!V.size)return "";const f=M=>[...M].sort((a,b)=>b[1]-a[1]).slice(0,8).map(([l,n])=>`<bdi class="chl">${esc(l)}</bdi> ×${n}`).join(" · ");
+  return `<p class="small lsum">${L.size?`<b>Letters he gets wrong:</b> ${f(L)}`:""}${L.size&&V.size?"<br>":""}${V.size?`<b>Vowels he gets wrong:</b> ${f(V)}`:""}</p>`}
 function errSurahs(st){useOrder(st);const set=new Set();
   pieces(0,Math.min(TOTAL,stEnd(st.pos,st.amount,7))).forEach(p=>set.add(p.s));
   for(const[a,b]of PREV_R)globalPieces(a,b,[]).forEach(p=>set.add(p.s));
@@ -1039,6 +1054,7 @@ function errorBookPanel(st){
     <div class="bka">${r.fixed?'<span class="chip ok">Fixed</span>':r.count>=2?'<span class="chip warn">Needs a rule</span>':""}<button class="link small" data-bkmus="${r.s}:${r.a}">📖 Open in mushaf</button><button class="link small" data-fix="${r.k}">${r.fixed?"Undo":"Mark fixed"}</button></div></div>`;
   return `<div class="panel" id="bookP"><div class="head"><h3>Mistakes notebook</h3><span class="small muted">${open.length} places${rep?` · ${rep} need a rule`:""}</span></div>
     <p class="small muted">The exact words he got wrong are coloured: red forgot, yellow mixed up, blue tajweed, purple self-corrected. A small number means it happened more than once.</p>
+    ${letterSummary(st)}
     ${open.slice(0,40).map(card).join("")}
     ${done.length?`<details><summary class="small">${done.length} fixed places</summary>${done.slice(0,40).map(card).join("")}</details>`:""}
     <p class="note">A place that goes wrong twice gets a rule (dabt): alphabetical order, the only ayah, waw before fa, link to the surah name, or the addition comes in the later place. Mark it fixed once it holds.</p></div>`}
@@ -1053,7 +1069,11 @@ function randomPlaces(st,n){useOrder(st);const total=PREV_LINES+st.pos,out=[],se
 const monthlyDue=(st,mine)=>(st.pos+PREV_LINES)>=LINES*20&&!mine.some(e=>e.type==="monthly"&&daysBetween(parse(e.date),today())<30);
 
 // ---------- Ramadan and holidays ----------
-const breakFor=(st,date)=>{const d=iso(date);return breaks.find(b=>(b.cls==="all"||b.cls===st.cls)&&d>=b.from&&d<=b.to)};
+// Review only for one student: a "pause" record {type:"pause", date: from, until: "" or last day}; the teacher resumes it from the student page
+let PZ_EV=null,PZ_MAP=null;
+const pauseOf=(st,date)=>{if(PZ_EV!==events){PZ_EV=events;PZ_MAP=new Map();for(const e of events)if(e.type==="pause"){if(!PZ_MAP.has(e.sid))PZ_MAP.set(e.sid,[]);PZ_MAP.get(e.sid).push(e)}}
+  const d=typeof date==="string"?date:iso(date||today());return (PZ_MAP.get(st.id)||[]).filter(e=>e.date<=d&&(!e.until||d<=e.until)).sort((a,b)=>b.date.localeCompare(a.date))[0]||null};
+const breakFor=(st,date)=>{const d=iso(date);const b=breaks.find(b=>(b.cls==="all"||b.cls===st.cls)&&d>=b.from&&d<=b.to);if(b)return b;const p=pauseOf(st,d);return p?{mode:"pause",note:"Review only",own:p}:undefined};
 const BREAK_MODES={pause:"Review only, no new hifz",half:"Half the new amount"};
 function breakDaysSince(st,since){let n=0;for(const b of breaks){if(b.cls!=="all"&&b.cls!==st.cls)continue;const a=b.from>since?b.from:since,z=b.to<iso(today())?b.to:iso(today());if(z>=a)n+=daysBetween(parse(a),parse(z))+1}return n}
 function breaksPanel(){

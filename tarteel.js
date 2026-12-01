@@ -10,7 +10,7 @@ function memAyahs(st){return keepOrder(()=>{const fr=surahFrac(st),la=lastAyahOf
   return out})}
 
 // ===== 1 + 5. test mode: hidden mushaf from a random place =====
-const TK=[["forgot","Forgot"],["prompt","Prompted"],["mix","Mixed up"],["tajweed","Tajweed"],["hesitate","Self-corrected"]];
+const TK=[["forgot","Forgot"],["prompt","Prompted"],["mix","Mixed up"],["tajweed","Tajweed"],["letter","Letter"],["haraka","Vowel"],["hesitate","Self-corrected"]];
 function newTest(st,len){const m=memAyahs(st);if(!m.length)return null;
   const tot=m.reduce((t,r)=>t+r.a2-r.a1+1,0);let k=Math.floor(Math.random()*tot);let r=m[0];
   for(const x of m){const n=x.a2-x.a1+1;if(k<n){r=x;break}k-=n}
@@ -67,10 +67,10 @@ const mkText=o=>{if(!o)return "";const p=TK.concat([["other","other"]]).filter((
 function rtestBody(e){return `<b>Random test:</b> ${esc(SURAH_NAMES[e.s])} ${e.a1}${e.a2>e.a1?"–"+e.a2:""} · ${e.mistakes||0} ${e.mistakes===1?"mistake":"mistakes"}${esc(mkText(e.kinds))}`}
 
 // ===== 3. mistake kinds for the quick session counters =====
-const QK=[["forgot","Forgot"],["prompt","Prompted"],["mix","Mixed up"],["tajweed","Tajweed"],["other","Other"],["hesitate","Self-corrected"]];
+const QK=[["forgot","Forgot"],["prompt","Prompted"],["mix","Mixed up"],["tajweed","Tajweed"],["letter","Letter"],["haraka","Vowel"],["other","Other"],["hesitate","Self-corrected"]];
 const kindSum=o=>QK.reduce((t,[k])=>t+(k==="hesitate"?0:Number(o[k])||0),0);
 function kindRows(o){return QK.map(([k,l])=>k==="other"&&!o.other?"":`<div class="qcnt qk k-${k}"><span>${l}${k==="hesitate"?' <small class="muted">not counted</small>':""}</span><span class="qctl"><button type="button" class="qpm" data-k="${k}" data-d="-1" aria-label="One less">−</button><b class="qnum">${o[k]||0}</b><button type="button" class="qpm" data-k="${k}" data-d="1" aria-label="One more">+</button></span></div>`).join("")}
-function kindsFrom(dupMk,total){const o={forgot:0,prompt:0,mix:0,tajweed:0,other:0,hesitate:0};if(dupMk)for(const k in o)o[k]=Number(dupMk[k])||0;const rest=(Number(total)||0)-kindSum(o);if(rest>0)o.other+=rest;return o}
+function kindsFrom(dupMk,total){const o={forgot:0,prompt:0,mix:0,tajweed:0,letter:0,haraka:0,other:0,hesitate:0};if(dupMk)for(const k in o)o[k]=Number(dupMk[k])||0;const rest=(Number(total)||0)-kindSum(o);if(rest>0)o.other+=rest;return o}
 const cleanKinds=o=>{const r={};for(const[k]of QK)if(Number(o[k]))r[k]=Number(o[k]);return Object.keys(r).length?r:null};
 
 // ===== 7. smart review: what to add today =====
@@ -263,7 +263,7 @@ const gAyah=(s,a)=>SURAH_FIRST[s]+a-1;
 function openQMus(st,items,idx,SM,onMark,onRange){
   injectFont();busy=true;
   let hide=false;try{hide=localStorage.getItem("hifz.qhide")==="1"}catch(_){}
-  let kind="forgot";const rev={},ext={};let sel=null,tjp=null,hintW=null; // tjp: a tajweed mistake waiting for its rule; hintW: the hidden word showing its first letter
+  let kind="forgot";const rev={},ext={};let sel=null,tjp=null,hintW=null,chp=null; // chp: a letter or vowel mistake waiting for its letter // tjp: a tajweed mistake waiting for its rule; hintW: the hidden word showing its first letter
   const old=new Map();for(const x of marksOf(st))if(!x.fixed&&!(x.src==="session"&&x.date===iso(today())))old.set(x.w,x.k);
   document.querySelectorAll(".qmus").forEach(x=>x.remove());
   const ov=document.createElement("div");ov.className="qmus";document.body.appendChild(ov);document.body.classList.add("qmus-on");
@@ -280,7 +280,7 @@ function openQMus(st,items,idx,SM,onMark,onRange){
     const n=[...SM].filter(([w,v])=>inRanges(R,w)&&v.k!=="hesitate").length,ns=[...SM].filter(([w,v])=>inRanges(R,w)&&v.k==="hesitate").length;
     ov.innerHTML=`<div class="qmh"><div class="qmt"><button type="button" class="link" id="qmX">✕ Done</button><b>${esc(itemLabel(it))}</b><span class="small muted">${idx+1} of ${items.length}</span></div>
 
-      ${tjp?`<div class="qmtj"><b>Which tajweed rule?</b> <span class="mword">${mw()[tjp.w]}</span><div class="actions">${tjp.rules.map(r=>`<button type="button" class="sm" data-tjr="${r}">${TJ_R[r][1]}</button>`).join("")}<select id="qmTjO" aria-label="Another rule"><option value="">Another rule…</option>${Object.keys(TJ_R).filter(r=>!tjp.rules.includes(r)).map(r=>`<option value="${r}">${TJ_R[r][1]}</option>`).join("")}</select><button type="button" class="link sm" id="qmTjX">Skip</button></div></div>`:""}
+      ${chp?`<div class="qmtj qmch"><b>${chp.v.k==="letter"?"Which letter?":"Which vowel?"}</b> <span class="mword">${mw()[chp.w]}</span><div class="actions" dir="rtl">${wordLetters(chp.w).map(x=>`<button type="button" class="sm chb" data-chi="${x.i}">${esc(chp.v.k==="letter"?x.b:x.c)}</button>`).join("")}<button type="button" class="sm" id="qmChX">Skip</button></div></div>`:""}${tjp?`<div class="qmtj"><b>Which tajweed rule?</b> <span class="mword">${mw()[tjp.w]}</span><div class="actions">${tjp.rules.map(r=>`<button type="button" class="sm" data-tjr="${r}">${TJ_R[r][1]}</button>`).join("")}<select id="qmTjO" aria-label="Another rule"><option value="">Another rule…</option>${Object.keys(TJ_R).filter(r=>!tjp.rules.includes(r)).map(r=>`<option value="${r}">${TJ_R[r][1]}</option>`).join("")}</select><button type="button" class="link sm" id="qmTjX">Skip</button></div></div>`:""}
       ${onRange?`<div class="qrng small">${sel!=null?`<b>Start: ${esc(SURAH_NAMES[AY_SURAH[sel]])} ${sel-SURAH_FIRST[AY_SURAH[sel]]+1}</b> · now tap the number of the ayah where he stopped <button type="button" class="link sm" id="qmSelX">cancel</button>`:`Read more or less? Tap the <b>ayah number</b> where he started, then the one where he stopped.`}</div>`:""}
       <div class="small">Mistakes here: <b>${n}</b>${ns?` · self-corrected ${ns}`:""} <span class="muted">· tap a word to mark, tap again to remove · faint = old mistakes</span></div></div>
       <div class="qmb2">${pages[0]>1?`<button type="button" class="sm qmext" id="qmPre">＋ Show the page before</button>`:""}<div class="mbox">${pages.map(p=>pageHTML(p,mm,null,st)).join("")}</div>${pages[pages.length-1]<604?`<button type="button" class="sm qmext" id="qmPost">＋ Show the page after</button>`:""}</div>
@@ -303,13 +303,15 @@ function openQMus(st,items,idx,SM,onMark,onRange){
     ov.querySelectorAll("[data-qk]").forEach(b=>b.onclick=()=>{kind=b.dataset.qk;draw(false)});
     const setTr=async r=>{if(!tjp||!r)return;const v=tjp.v;v.tr=r;tjp=null;draw(false);try{const id=v.id||await v.p;if(id)await db.doc("marks/"+id).update({tr:r})}catch(_){}};
     ov.querySelectorAll("[data-tjr]").forEach(b=>b.onclick=()=>setTr(b.dataset.tjr));
+    ov.querySelectorAll("[data-chi]").forEach(b=>b.onclick=async()=>{if(!chp)return;const v=chp.v,i=Number(b.dataset.chi),x=wordLetters(chp.w)[i];if(!x)return;v.ch=i;v.l=v.k==="letter"?x.b:x.c;chp=null;draw(false);try{const id=v.id||await v.p;if(id)await db.doc("marks/"+id).update({ch:i,l:v.l})}catch(_){}});
+    {const cx=ov.querySelector("#qmChX");if(cx)cx.onclick=()=>{chp=null;draw(false)}}
     {const o=ov.querySelector("#qmTjO");if(o)o.onchange=()=>setTr(o.value);const x=ov.querySelector("#qmTjX");if(x)x.onclick=()=>{tjp=null;draw(false)}}
     ov.querySelectorAll(".mpage .w").forEach(sp=>sp.onclick=async()=>{const w=Number(sp.dataset.w);if(!inRanges(R,w))return;
       if(hide&&w>rev[idx]){rev[idx]=w;hintW=null;draw(false);return}
       const ex=SM.get(w);
-      if(ex){if(tjp&&tjp.w===w)tjp=null;SM.delete(w);onMark(ex.part,ex.k,-1);draw(false);try{const id=ex.id||await ex.p;if(id)await db.doc("marks/"+id).delete()}catch(_){}return}
+      if(ex){if(tjp&&tjp.w===w)tjp=null;if(chp&&chp.w===w)chp=null;SM.delete(w);onMark(ex.part,ex.k,-1);draw(false);try{const id=ex.id||await ex.p;if(id)await db.doc("marks/"+id).delete()}catch(_){}return}
       rev[idx]=Math.max(rev[idx],w);const auto=kind==="tajweed"?tjAutoRule(w):"";const v={k:kind,part:it.part,id:null,t:Date.now(),tr:auto};SM.set(w,v);onMark(it.part,kind,1);
-      tjp=kind==="tajweed"&&!auto?{w,v,rules:tjWordRules(w)}:null;draw(false);
+      tjp=kind==="tajweed"&&!auto?{w,v,rules:tjWordRules(w)}:null;chp=kind==="letter"||kind==="haraka"?{w,v}:null;draw(false);
       v.p=db.collection("marks").add({sid:st.id,w,k:kind,...(auto?{tr:auto}:{}),date:iso(today()),t:v.t,src:"session",part:it.part}).then(r=>{v.id=r&&r.id;return v.id}).catch(()=>{if(SM.get(w)===v){SM.delete(w);onMark(it.part,kind,-1);draw(false)}errToast("That mistake was not saved. Check your connection and tap the word again.");return null});
       if(kind!=="hesitate"&&typeof simAskMix==="function")simAskMix(st,w,()=>v.id||v.p,()=>{if(SM.get(w)!==v)return;onMark(v.part,v.k,-1);v.k="mix";onMark(v.part,"mix",1);draw(false)})});
     const keep=()=>{if(!anc)return;const b=ov.querySelector(".qmb2");if(!b)return;for(const o of anc.L||[]){const x=b.querySelector(`.mpage .w[data-w="${o.w}"]`);if(x){b.scrollTop+=x.getBoundingClientRect().top-b.getBoundingClientRect().top-o.d;return}}b.scrollTop=anc.top};

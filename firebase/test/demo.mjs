@@ -756,6 +756,45 @@ try {
   });
   ok('review counts only when marked; near/far keeps "not read"; the family message splits near and far', Object.values(rv).every((v) => v === true), JSON.stringify(rv));
 
+  // teachers' requests: far review options, review only for one student, letter and vowel mistakes
+  const tr = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, t = iso(today());
+    const st = students.find((s) => !events.some((e) => e.sid === s.id && e.date === t && e.type === 'session') && Number(s.pos) > 40) || students[0];
+    // far review: a juz / half / quarter a day sets the cycle from the memorized pages; 20-30 days are offered
+    o.farCalc = keepOrder(() => { useOrder(st); const pg = ((Number(st.pos) || 0) + PREV_LINES) / LINES; return farDaysOf({ ...st, farPages: 5 }) === Math.max(1, Math.ceil(pg / 5)) && farDaysOf({ ...st, farPages: 0, farDays: 30 }) === 30; });
+    busy = false; go({ name: 'edit', id: st.id }); render(true); await sleep(200);
+    const sel = document.getElementById('f_far'); o.farOpts = !!sel && !!sel.querySelector('option[value="p20"]') && !!sel.querySelector('option[value="d25"]');
+    sel.value = 'p10'; sel.form.requestSubmit(); await sleep(450);
+    o.farSaved = Number(allStudents.find((x) => x.id === st.id).farPages) === 10;
+    await db.doc('students/' + st.id).update({ farPages: null }); await sleep(150);
+    // review only: pause new hifz from the student page, then resume
+    busy = false; go({ name: 'student', id: st.id }); render(true); await sleep(200);
+    document.getElementById('pauseOn').click(); await sleep(400);
+    o.paused = !!pauseOf(st, today()) && keepOrder(() => !dayPlan(st, today(), st.pos).isHifz) && !!document.querySelector('.pauseb #pauseOff');
+    busy = false; go({ name: 'session', id: st.id }); render(true); await sleep(250);
+    o.sessionNothing = document.getElementById('s_hifz').value === '0' && !!document.querySelector('#sForm .pauseb');
+    busy = false; go({ name: 'student', id: st.id }); render(true); await sleep(200);
+    document.getElementById('pauseOff').click(); await sleep(400); o.resumed = !pauseOf(st, today()) && !!document.getElementById('pauseOn');
+    // letter and vowel mistakes: tap a word in the session mushaf, pick the letter
+    try { localStorage.setItem('hifz.qhide', '0'); } catch (_) {}
+    busy = false; go({ name: 'session', id: st.id }); render(true); await sleep(250);
+    document.querySelector('[data-qatt="present"]').click(); await sleep(120); document.getElementById('qMusAll').click(); await sleep(700);
+    const ov = document.querySelector('.qmus'); o.kinds = !!ov.querySelector('[data-qk="letter"]') && !!ov.querySelector('[data-qk="haraka"]');
+    ov.querySelector('[data-qk="letter"]').click(); await sleep(120);
+    const word = [...document.querySelectorAll('.qmus .mpage .w')].find((x) => !x.classList.contains('out') && !x.classList.contains('hid') && !x.classList.contains('m')), w = Number(word.dataset.w);
+    word.click(); await sleep(400);
+    const pick = document.querySelector('.qmus .qmch [data-chi]'); o.picker = !!pick;
+    const L = wordLetters(w); pick.click(); await sleep(400);
+    const mk = marks.find((m) => m.sid === st.id && m.w === w && m.date === t);
+    o.saved = !!mk && mk.k === 'letter' && mk.l === L[0].b && mk.ch === 0;
+    o.summary = letterSummary(st).includes(L[0].b);
+    document.querySelectorAll('.qmus').forEach((x) => x.remove()); document.body.classList.remove('qmus-on');
+    if (mk) await db.doc('marks/' + mk.id).delete();
+    busy = false; go({ name: 'list' }); render(true);
+    return o;
+  });
+  ok('far review a juz/half/quarter a day or 20-30 days; review only for one student; letter and vowel mistakes', Object.values(tr).every((v) => v === true), JSON.stringify(tr));
+
   // reset
   page.once('dialog', (d) => d.accept());
   await reloadBy(() => page.click('#hifzDemoReset'));

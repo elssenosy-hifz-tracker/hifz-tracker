@@ -20,6 +20,7 @@ const MUSHAF_CSS=`.mpage{font-family:"KFGQPC Hafs",serif;direction:rtl;line-heig
 .ml .w{border-radius:.2em;padding:0 .02em;cursor:pointer}
 .ml .w.m{background:rgba(220,60,40,.18);box-shadow:inset 0 -.12em 0 #c0392b}
 .ml .w.m.k-tajweed{background:rgba(40,110,200,.16);box-shadow:inset 0 -.12em 0 #2a6fc9}
+.ml .w.m.k-letter,.mpage .w.m.k-letter{background:rgba(15,125,107,.16);box-shadow:inset 0 -.12em 0 #0f7d6b}.ml .w.m.k-haraka,.mpage .w.m.k-haraka{background:rgba(156,47,110,.14);box-shadow:inset 0 -.12em 0 #9c2f6e}
 .ml .w.m.k-mix{background:rgba(200,140,0,.2);box-shadow:inset 0 -.12em 0 #c48a00}
 .ml .w.m.k-prompt{background:rgba(214,100,20,.2);box-shadow:inset 0 -.12em 0 #d35400}
 .ml .w.m.k-hesitate{background:rgba(120,80,170,.16);box-shadow:inset 0 -.12em 0 #7a4fb0}
@@ -54,7 +55,8 @@ function fitPage(root){root.querySelectorAll(".ml").forEach(l=>{l.style.fontSize
 const FIT_JS=`(${fitPage.toString()})(document);`;
 
 // ---------- mushaf view: tap a word to mark a mistake ----------
-const MK_ORDER=["forgot","prompt","mix","tajweed","hesitate","other"];
+const MK_ORDER=["forgot","prompt","mix","tajweed","letter","haraka","hesitate","other"];
+const chMarkSel=m=>`<select class="mch" aria-label="${m.k==="letter"?"Which letter?":"Which vowel?"}"><option value="">${m.k==="letter"?"Which letter?":"Which vowel?"}</option>${wordLetters(m.w).map(x=>`<option value="${x.i}" ${m.ch===x.i?"selected":""}>${esc(m.k==="letter"?x.b:x.c)}</option>`).join("")}</select>`;
 let MK_KIND="forgot";
 const marksOf=st=>marks.filter(m=>m.sid===st.id);
 function markMapFor(list){const m=new Map();for(const x of list.slice().sort((a,b)=>(a.t||0)-(b.t||0)))m.set(x.w,{k:x.k,fx:!!x.fixed});return m}
@@ -103,8 +105,9 @@ function renderMushaf(el,sub,st){
   fitPage(el);document.fonts.load('20px "KFGQPC Hafs"').then(()=>fitPage(el)).catch(()=>{});
 }
 async function addMark(st,w,k){const tr=k==="tajweed"?tjAutoRule(w):"";try{const r=await db.collection("marks").add({sid:st.id,w,k,...(tr?{tr}:{}),date:iso(today()),t:Date.now()});return r&&r.id}catch(_){return null}}
-const markRow=(m,withDate=true)=>`<div class="ev" data-mid="${m.id}"><time>${withDate?fmtShort(m.date):""}</time><div class="evb"><span class="mword">${mw()[m.w]}</span> <b>${markPlace(m)}</b> · <select class="mkind" aria-label="Kind">${MK_ORDER.map(k=>`<option value="${k}" ${k===m.k?"selected":""}>${ERR_KINDS[k]}</option>`).join("")}</select>${m.k==="tajweed"?tjMarkSel(m):""}${m.fixed?' <span class="chip ok">Fixed</span>':""}<input class="mnote" value="${esc(m.note||"")}" placeholder="Note for this mistake"></div><span class="evx"><button class="link small" data-mfix>${m.fixed?"Undo fixed":"Fixed"}</button><button class="link small" data-mdel>Delete</button></span></div>`;
+const markRow=(m,withDate=true)=>`<div class="ev" data-mid="${m.id}"><time>${withDate?fmtShort(m.date):""}</time><div class="evb"><span class="mword">${mw()[m.w]}</span> <b>${markPlace(m)}</b> · <select class="mkind" aria-label="Kind">${MK_ORDER.map(k=>`<option value="${k}" ${k===m.k?"selected":""}>${ERR_KINDS[k]}</option>`).join("")}</select>${m.k==="tajweed"?tjMarkSel(m):""}${m.k==="letter"||m.k==="haraka"?chMarkSel(m):""}${m.fixed?' <span class="chip ok">Fixed</span>':""}<input class="mnote" value="${esc(m.note||"")}" placeholder="Note for this mistake"></div><span class="evx"><button class="link small" data-mfix>${m.fixed?"Undo fixed":"Fixed"}</button><button class="link small" data-mdel>Delete</button></span></div>`;
 function wireMarkRows(el){el.querySelectorAll("[data-mid]").forEach(r=>{const id=r.dataset.mid,m=marks.find(x=>x.id===id);if(!m)return;const ref=db.doc("marks/"+id);
+    {const cs=r.querySelector(".mch");if(cs)cs.onchange=async()=>{const i=cs.value===""?null:Number(cs.value),x=i==null?null:wordLetters(m.w)[i];try{await ref.update(x?{ch:i,l:m.k==="letter"?x.b:x.c}:{ch:null,l:null})}catch(_){}}}
   r.querySelector(".mkind").onchange=e=>{const k=e.target.value,tr=k==="tajweed"&&!m.tr?tjAutoRule(m.w):"";ref.update({k,...(tr?{tr}:{})}).catch(()=>{})};
   const tr=r.querySelector(".mtr");if(tr){tr.addEventListener("focus",()=>busy=true);tr.addEventListener("blur",()=>busy=false);tr.onchange=e=>{if(e.target.value==="__all"){tr.innerHTML=tjMarkOpts({...m,tr:""},true);tr.focus();return}busy=false;ref.update({tr:e.target.value}).catch(()=>{})}}
   const n=r.querySelector(".mnote");n.addEventListener("focus",()=>busy=true);n.onchange=e=>{busy=false;ref.update({note:e.target.value.trim()}).catch(()=>{})};n.addEventListener("blur",()=>{busy=false});

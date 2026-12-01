@@ -6,7 +6,7 @@ const doneToday=sid=>events.some(e=>e.type==="session"&&e.sid===sid&&e.date===is
 function quickSession(el,f,st,c){
   const {hs,rt,hR,rR,hRows,rRows,planRows,ends,wk,sync,errs,errDraw}=c;let dup=c.dup;
   f.dataset.quick="1";f.classList.add("quick");
-  const defEnd=c.light!=null?c.light:ends.length?ends[Math.min(wk,ends.length)-1]:null; // light: the lighter first session after an absence
+  const defEnd=c.paused?null:c.light!=null?c.light:ends.length?ends[Math.min(wk,ends.length)-1]:null; // light: the lighter first session after an absence
   const horizon=ends.length?ends[ends.length-1]:null;
   const ps=st.pos<TOTAL-0.05?pieces(st.pos,Math.min(TOTAL,Math.max(horizon||0,st.pos+300))):[];
   const q={att:f.querySelector("input[name=att]:checked").value,h:defEnd!=null?"all":"none",hm:0,rm:0,stopK:0,stopA:0,hk:kindsFrom(null,0),rk:kindsFrom(null,0)};const smartL=(()=>{try{return smartReview(st,[])}catch(_){return []}})();const SM=sessionMarks(st);
