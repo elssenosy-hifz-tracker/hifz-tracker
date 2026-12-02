@@ -10,7 +10,9 @@ const qzCut=(w,n)=>w.slice(0,n).join(" ")+(w.length>n?" …":"");
 function quizPool(c){const kids=students.filter(s=>s.cls===c.id),cnt=new Map();
   for(const st of kids)for(const r of memAyahs(st))for(let a=r.a1;a<=r.a2;a++){const g=SURAH_FIRST[r.s]+a-1;cnt.set(g,(cnt.get(g)||0)+1)}
   const need=Math.max(1,Math.ceil(kids.length*0.6));let pool=[...cnt].filter(([,n])=>n>=need).map(([g])=>g);if(pool.length<12)pool=[...cnt.keys()];return pool.sort((a,b)=>a-b)}
-const QZ_T=[["complete","Complete the ayah"],["next","Next ayah"],["prev","Previous ayah"],["surah","Which surah?"],["missing","Missing word"],["order","Put the ayahs in order"],["page","How does the page start?"],["juz","How does the juz start?"]];
+const QZ_T=[["complete","Complete the ayah"],["next","Next ayah"],["prev","Previous ayah"],["surah","Which surah?"],["missing","Missing word"],["order","Put the ayahs in order"],["page","How does the page start?"],["juz","How does the juz start?"],["similar","Similar ayahs: which surah?"],["arrange","Arrange the words"],["where","Where is it on the page?"]];
+// where an ayah starts in the mushaf: right page (odd) or left page (even), and the top, middle or bottom third of the page
+function ayahSpot(g){const w=MUS.a[g],p=pageOfWord(w),a=bsr(MUS.l,MUS.p[p-1]),b=p<604?bsr(MUS.l,MUS.p[p]-1):MUS.l.length-1,li=bsr(MUS.l,w),f=(li-a)/Math.max(1,b-a+1);return {p,side:p%2?"R":"L",part:f<1/3?1:f<2/3?2:3}}
 // one student's quiz: the ayahs he has memorized
 const stPool=st=>{const out=[];for(const r of memAyahs(st))for(let a=r.a1;a<=r.a2;a++)out.push(SURAH_FIRST[r.s]+a-1);return out.sort((a,b)=>a-b)};
 function quizQ(pool,type){if(!pool.length)return null;const P=new Set(pool),long=pool.filter(g=>ayWords(g).length>=4);
@@ -26,6 +28,12 @@ function quizQ(pool,type){if(!pool.length)return null;const P=new Set(pool),long
     if(t==="juz"){const js=[];for(let j=1;j<=30;j++)if(P.has(wordAyah(MUS.p[JUZ_START[j-1]-1])))js.push(j);if(js.length<1)continue;const j=qzRnd(js),f=q=>qzCut(mw().slice(MUS.p[q-1],MUS.p[q-1]+6),5),ans=f(JUZ_START[j-1]);
       const cand=qzShuf([...js.filter(x=>x!==j).map(x=>JUZ_START[x-1]),...[...new Set(pool.map(g=>pageOfWord(MUS.a[g])))].filter(p=>!JUZ_START.includes(p))]),o=[];for(const q of cand){if(o.length>=2)break;const v=f(q);if(v!==ans&&!o.includes(v))o.push(v)}if(o.length<2)continue;
       const ar=typeof AR!=="undefined"&&AR;return {t,g:wordAyah(MUS.p[JUZ_START[j-1]-1]),text:ar?`الجزء ${toAr(j)}`:`Juz ${j}`,opts:qzShuf([ans,...o]),ans}}
+    if(t==="similar"){const sm=simMap(),c=pool.filter(g=>(sm.get(g)||[]).some(x=>x.m.some(y=>AY_SURAH[y]!==AY_SURAH[g])));if(!c.length)continue;const g=qzRnd(c),s0=AY_SURAH[g],ans=qN(s0);
+      const o=[...new Set((sm.get(g)||[]).flatMap(x=>x.m).map(y=>AY_SURAH[y]).filter(x=>x!==s0))].slice(0,2).map(qN);
+      for(let k=0;o.length<2&&k<50;k++){const v=qN(AY_SURAH[qzRnd(pool)]);if(v!==ans&&!o.includes(v))o.push(v)}for(let x=113;o.length<2&&x>=0;x--){const v=qN(x);if(v!==ans&&!o.includes(v))o.push(v)}
+      return {t,g,text:qzCut(ayWords(g),12),opts:qzShuf([ans,...o]),ans,names:true}}
+    if(t==="arrange"){const c=pool.filter(g=>ayWords(g).length>=4);if(!c.length)continue;const g=qzRnd(c),all=ayWords(g),words=all.slice(0,7);let tiles=qzShuf(words.map((_,i)=>i));if(tiles.every((x,i)=>x===i))tiles=tiles.reverse();return {t,g,words,tiles,more:all.length>7}}
+    if(t==="where"){const g=qzRnd(pool),sp=ayahSpot(g);return {t,g,text:qzCut(ayWords(g),12),ans:sp.side+sp.part,page:sp.p}}
     if(t==="surah"){const g=qzRnd(pool),ans=qN(AY_SURAH[g]),o=others(g,x=>qN(AY_SURAH[x]));if(o.length<2)continue;return {t,g,text:qzCut(ayWords(g),14),opts:qzShuf([ans,...o]),ans,names:true}}
     if(t==="missing"){const c=pool.filter(g=>ayWords(g).length>=3);if(!c.length)continue;const g=qzRnd(c),w=ayWords(g),i=1+Math.floor(Math.random()*(w.length-1)),ans=w[i];
       const o=others(g,x=>{const v=ayWords(x);return v[Math.floor(Math.random()*v.length)]});if(o.length<2)continue;return {t,g,text:w.map((x,j)=>j===i?"_____":x).join(" "),opts:qzShuf([ans,...o]),ans}}
@@ -33,31 +41,58 @@ function quizQ(pool,type){if(!pool.length)return null;const P=new Set(pool),long
       return {t,g,order:qzShuf([0,1,2]).map(k=>({k,text:qzCut(ayWords(g+k),10)}))}}
   }return null}
 let QZ=null;
+// Team battle (2 or 3 teams, first to 10) and the name wheel (who answers) are for the class quiz on the projector.
+const QZ_WIN=10;
 function renderQuiz(el,sub){const st=view.sid?allStudents.find(s=>s.id===view.sid):null,c=st?null:classes.find(x=>x.id===view.id);if(!st&&!c){view={name:"list"};return render(true)}injectFont();busy=true;
-  const key=st?"s:"+st.id:"c:"+c.id;if(!QZ||QZ.key!==key)QZ={key,type:"mix",i:0,n:10,q:null,show:false,pick:null,ord:[],right:0,pool:st?stPool(st):quizPool(c)};
-  const reset=()=>{QZ.q=null;QZ.show=false;QZ.pick=null;QZ.ord=[]};
+  const key=st?"s:"+st.id:"c:"+c.id;if(!QZ||QZ.key!==key)QZ={key,type:"mix",i:0,n:10,q:null,show:false,pick:null,ord:[],right:0,teams:null,win:null,who:null,picked:[],pool:st?stPool(st):quizPool(c)};
+  const reset=()=>{QZ.q=null;QZ.show=false;QZ.pick=null;QZ.ord=[];QZ.who=null};
+  const kids=c?students.filter(s=>s.cls===c.id):[];
   sub.textContent=st?"Quiz · "+st.name:"Class quiz · "+c.name;
   el.innerHTML=`${st?backBtn(esc(st.name),{name:"student",id:st.id}):backBtn("Class screen",{name:"screen",id:c.id})}<div class="filters" id="qzT"><button type="button" class="fbtn" data-qzt="mix">All kinds</button>${QZ_T.map(([k,l])=>`<button type="button" class="fbtn" data-qzt="${k}">${l}</button>`).join("")}</div>
-    <div class="actions"><button id="qzFull">Full screen</button></div><div class="scr qz" id="qzBox"></div>`;
-  wireBack(el);const box=el.querySelector("#qzBox"),ar=typeof AR!=="undefined"&&AR,L=ar?["أ","ب","ج"]:["A","B","C"];
-  // the teacher (or a student at the board) taps an answer: right turns green, a wrong pick red; for "in order" tap the ayahs in order
-  const okOrd=q=>QZ.ord.length===3&&QZ.ord.every((k,i)=>k===i);
-  const draw=()=>{if(!QZ.q&&QZ.i<QZ.n)QZ.q=quizQ(QZ.pool,QZ.type);const q=QZ.q;
+    <div class="actions qzctl"><button id="qzFull">Full screen</button>${c?`<span class="qztm"><span class="small">Teams:</span> <button type="button" class="fbtn" data-qtm="0">Off</button><button type="button" class="fbtn" data-qtm="2">2</button><button type="button" class="fbtn" data-qtm="3">3</button></span>${kids.length?`<button type="button" id="qzSpin">🎡 Who answers?</button>`:""}`:""}</div><div class="scr qz" id="qzBox"></div>`;
+  wireBack(el);const box=el.querySelector("#qzBox"),ar=typeof AR!=="undefined"&&AR,L=ar?["أ","ب","ج"]:["A","B","C"],num=n=>ar?toAr(n):String(n);
+  // was the question answered, and right?
+  const answered=q=>q.t==="order"?QZ.ord.length===3:q.t==="arrange"?QZ.ord.length===q.words.length:QZ.pick!=null;
+  const isRight=q=>q.t==="order"?QZ.ord.every((k,i)=>k===i):q.t==="arrange"?QZ.ord.every((k,i)=>q.words[k]===q.words[i]):q.t==="where"?QZ.pick===q.ans:q.opts[QZ.pick]===q.ans;
+  const done=q=>{QZ.show=true;if(isRight(q))QZ.right++};
+  const body=q=>{
+    if(q.t==="order")return `<p class="small">Tap the ayahs in their order.</p><div class="qzord">${q.order.map((o,i)=>{const p=QZ.ord.indexOf(o.k);return `<button type="button" class="qzo${QZ.show?(p===o.k?" ok":" bad"):p>=0?" picked":""}" data-qo="${o.k}"><b data-noar>${p>=0?num(p+1):L[i]}</b> <span class="qzq" dir="rtl" data-noar>${esc(o.text)}</span>${QZ.show?` <span class="chip ok" data-noar>${num(o.k+1)}</span>`:""}</button>`}).join("")}</div>`;
+    if(q.t==="arrange")return `<p class="small">Tap the words in their order.</p><div class="qzans qzq" dir="rtl" data-noar>${QZ.ord.map((k,i)=>`<button type="button" class="qzw on${QZ.show?(q.words[k]===q.words[i]?" ok":" bad"):""}" data-qwr="${i}">${esc(q.words[k])}</button>`).join("")}</div>
+      <div class="qztiles qzq" dir="rtl" data-noar>${QZ.show?"":q.tiles.filter(k=>!QZ.ord.includes(k)).map(k=>`<button type="button" class="qzw" data-qw="${k}">${esc(q.words[k])}</button>`).join("")}</div>${QZ.show?`<div class="qzt qzq" dir="rtl" data-noar>${esc(q.words.join(" "))}${q.more?" …":""}</div>`:""}`;
+    if(q.t==="where"){const P=["Top","Middle","Bottom"],bands=sd=>[1,2,3].map(k=>{const id=sd+k;return `<button type="button" class="qzband${QZ.show?(id===q.ans?" ok":QZ.pick===id?" bad":""):""}" data-qp="${id}">${P[k-1]}</button>`}).join("");
+      return `<div class="qzt qzq" dir="rtl" data-noar>${esc(q.text)}</div><div class="qzspread" dir="ltr"><div class="qzpg"><span>Left page</span>${bands("L")}</div><div class="qzpg"><span>Right page</span>${bands("R")}</div></div>${QZ.show?`<p class="small qzref" data-noar>${ar?"صفحة "+toAr(q.page):"Page "+q.page}</p>`:""}`}
+    return `<div class="qzt qzq" dir="rtl" data-noar>${esc(q.text)}</div><div class="qzopts">${q.opts.map((o,i)=>`<button type="button" class="qzopt${QZ.show?(o===q.ans?" ok":QZ.pick===i?" bad":" no"):""}" data-qa="${i}"><b data-noar>${L[i]}</b> <span class="${q.names?"":"qzq"}" dir="rtl" data-noar>${esc(o)}</span></button>`).join("")}</div>`};
+  const draw=()=>{const T=QZ.teams;if(!QZ.q&&(T||QZ.i<QZ.n)&&QZ.win==null)QZ.q=quizQ(QZ.pool,QZ.type);const q=QZ.q;
     el.querySelectorAll("[data-qzt]").forEach(b=>b.classList.toggle("on",b.dataset.qzt===QZ.type));
-    const num=n=>ar?toAr(n):String(n);
-    box.innerHTML=!QZ.pool.length?'<p>No memorized ayahs in this class yet.</p>':QZ.i>=QZ.n?`<div class="qzdone"><b>Round done</b> <span><span>Right answers:</span> <b data-noar>${num(QZ.right)} / ${num(QZ.n)}</b></span> <button type="button" class="primary" id="qzAgain">New round</button></div>`:!q?'<p>Not enough memorized ayahs for this kind of question. Choose another.</p>':
-      `<div class="qzh"><span>${esc(QZ_T.find(x=>x[0]===q.t)[1])}</span><span>Question ${QZ.i+1} of ${QZ.n}</span><span class="qzsc">✓ <b data-noar>${num(QZ.right)}</b></span></div>
-      ${q.t==="order"?`<p class="small">Tap the ayahs in their order.</p><div class="qzord">${q.order.map((o,i)=>{const p=QZ.ord.indexOf(o.k);return `<button type="button" class="qzo${QZ.show?(p===o.k?" ok":" bad"):p>=0?" picked":""}" data-qo="${o.k}"><b data-noar>${p>=0?num(p+1):L[i]}</b> <span class="qzq" dir="rtl" data-noar>${esc(o.text)}</span>${QZ.show?` <span class="chip ok" data-noar>${num(o.k+1)}</span>`:""}</button>`}).join("")}</div>`
-        :`<div class="qzt qzq" dir="rtl" data-noar>${esc(q.text)}</div><div class="qzopts">${q.opts.map((o,i)=>`<button type="button" class="qzopt${QZ.show?(o===q.ans?" ok":QZ.pick===i?" bad":" no"):""}" data-qa="${i}"><b data-noar>${L[i]}</b> <span class="${q.names?"":"qzq"}" dir="rtl" data-noar>${esc(o)}</span></button>`).join("")}</div>`}
-      ${QZ.show&&(q.t==="order"?QZ.ord.length===3:QZ.pick!=null)?`<p class="qzres ${(q.t==="order"?okOrd(q):q.opts[QZ.pick]===q.ans)?"ok":"bad"}">${(q.t==="order"?okOrd(q):q.opts[QZ.pick]===q.ans)?"Right!":"Not this time"}</p>`:""}
-      ${QZ.show?`<p class="small qzref" data-noar>${esc(qN(AY_SURAH[q.g]))} ${ar?toAr(q.g-SURAH_FIRST[AY_SURAH[q.g]]+1):q.g-SURAH_FIRST[AY_SURAH[q.g]]+1}</p>`:""}
-      <div class="actions">${QZ.show?`<button type="button" class="primary" id="qzNext">Next question</button>`:`<button type="button" class="primary" id="qzShow">Show answer</button>`}</div>`;
-    const b1=box.querySelector("#qzShow");if(b1)b1.onclick=()=>{QZ.show=true;draw()};
-    const b2=box.querySelector("#qzNext");if(b2)b2.onclick=()=>{QZ.i++;reset();draw()};
-    const b3=box.querySelector("#qzAgain");if(b3)b3.onclick=()=>{QZ.i=0;QZ.right=0;reset();draw()};
-    box.querySelectorAll("[data-qa]").forEach(b=>b.onclick=()=>{if(QZ.show)return;QZ.pick=Number(b.dataset.qa);QZ.show=true;if(q.opts[QZ.pick]===q.ans)QZ.right++;draw()});
-    box.querySelectorAll("[data-qo]").forEach(b=>b.onclick=()=>{if(QZ.show)return;const k=Number(b.dataset.qo),i=QZ.ord.indexOf(k);if(i>=0)QZ.ord.splice(i,1);else QZ.ord.push(k);if(QZ.ord.length===3){QZ.show=true;if(okOrd(q))QZ.right++}draw()})};
+    el.querySelectorAll("[data-qtm]").forEach(b=>b.classList.toggle("on",Number(b.dataset.qtm)===(T?T.length:0)));
+    const board=T?`<div class="qzteams">${T.map((v,i)=>`<div class="qzteam t${i}"><span>Team ${num(i+1)}</span><b data-noar>${num(v)}</b></div>`).join("")}</div>`:"";
+    const who=QZ.who?`<div class="qzwho">🎡 <b>${esc(QZ.who)}</b> <span>answers</span></div>`:"";
+    box.innerHTML=!QZ.pool.length?'<p>No memorized ayahs in this class yet.</p>':QZ.win!=null?`${board}<div class="qzwin t${QZ.win}"><span>🏆 Team ${num(QZ.win+1)} wins!</span> <button type="button" class="primary" id="qzAgain">New game</button></div>`
+      :!T&&QZ.i>=QZ.n?`<div class="qzdone"><b>Round done</b> <span><span>Right answers:</span> <b data-noar>${num(QZ.right)} / ${num(QZ.n)}</b></span> <button type="button" class="primary" id="qzAgain">New round</button></div>`
+      :!q?`${board}<p>Not enough memorized ayahs for this kind of question. Choose another.</p>`:
+      `${board}<div class="qzwheel" id="qzWheel" hidden></div>${who}<div class="qzh"><span>${esc(QZ_T.find(x=>x[0]===q.t)[1])}</span><span>${T?`Question ${num(QZ.i+1)}`:`Question ${QZ.i+1} of ${QZ.n}`}</span><span class="qzsc">✓ <b data-noar>${num(QZ.right)}</b></span></div>
+      ${body(q)}
+      ${QZ.show&&answered(q)?`<p class="qzres ${isRight(q)?"ok":"bad"}">${isRight(q)?"Right!":"Not this time"}</p>`:""}
+      ${QZ.show?`<p class="small qzref" data-noar>${esc(qN(AY_SURAH[q.g]))} ${num(q.g-SURAH_FIRST[AY_SURAH[q.g]]+1)}</p>`:""}
+      ${QZ.show&&T?`<div class="qzaward"><span class="small">Point to:</span> ${T.map((_,i)=>`<button type="button" class="t${i}" data-tm="${i}">Team ${num(i+1)} +1</button>`).join("")}<button type="button" data-tm="-1">Nobody</button></div>`:""}
+      <div class="actions">${QZ.show?(T?"":`<button type="button" class="primary" id="qzNext">Next question</button>`):`<button type="button" class="primary" id="qzShow">Show answer</button>`}</div>`;
+    const on=(sel,f)=>box.querySelectorAll(sel).forEach(b=>b.onclick=()=>f(b));
+    on("#qzShow",()=>{QZ.show=true;draw()});
+    on("#qzNext",()=>{QZ.i++;reset();draw()});
+    on("#qzAgain",()=>{QZ.i=0;QZ.right=0;QZ.win=null;if(QZ.teams)QZ.teams=QZ.teams.map(()=>0);reset();draw()});
+    on("[data-tm]",b=>{const i=Number(b.dataset.tm);if(i>=0){QZ.teams[i]++;if(QZ.teams[i]>=QZ_WIN)QZ.win=i}QZ.i++;reset();draw()});
+    on("[data-qa]",b=>{if(QZ.show)return;QZ.pick=Number(b.dataset.qa);done(q);draw()});
+    on("[data-qp]",b=>{if(QZ.show)return;QZ.pick=b.dataset.qp;done(q);draw()});
+    on("[data-qo]",b=>{if(QZ.show)return;const k=Number(b.dataset.qo),i=QZ.ord.indexOf(k);if(i>=0)QZ.ord.splice(i,1);else QZ.ord.push(k);if(QZ.ord.length===3)done(q);draw()});
+    on("[data-qw]",b=>{if(QZ.show)return;QZ.ord.push(Number(b.dataset.qw));if(QZ.ord.length===q.words.length)done(q);draw()});
+    on("[data-qwr]",b=>{if(QZ.show)return;QZ.ord.splice(Number(b.dataset.qwr),1);draw()})};
   el.querySelectorAll("[data-qzt]").forEach(b=>b.onclick=()=>{QZ.type=b.dataset.qzt;QZ.i=0;QZ.right=0;reset();draw()});
+  el.querySelectorAll("[data-qtm]").forEach(b=>b.onclick=()=>{const n=Number(b.dataset.qtm);QZ.teams=n?Array(n).fill(0):null;QZ.win=null;QZ.i=0;QZ.right=0;reset();draw()});
+  // the name wheel: the names run fast, slow down and stop on a student not picked lately
+  const sp=el.querySelector("#qzSpin");if(sp)sp.onclick=()=>{const w=box.querySelector("#qzWheel");if(!w||sp.disabled)return;const names=kids.map(s=>s.name);
+    let pool=kids.filter(s=>!QZ.picked.includes(s.id));if(!pool.length){QZ.picked=[];pool=kids}const pick=qzRnd(pool);QZ.picked.push(pick.id);
+    sp.disabled=true;w.hidden=false;let k=0;const steps=[50,50,50,60,60,70,80,90,110,130,160,200,250,320];
+    const tick=()=>{if(k<steps.length){w.textContent=names[(k+Math.floor(Math.random()*names.length))%names.length];setTimeout(tick,steps[k++])}else{w.hidden=true;QZ.who=pick.name;sp.disabled=false;draw()}};tick()};
   el.querySelector("#qzFull").onclick=()=>{try{(box.requestFullscreen||box.webkitRequestFullscreen).call(box)}catch(e){}};
   draw()}
 

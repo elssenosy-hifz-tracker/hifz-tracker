@@ -840,14 +840,14 @@ try {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
     const c = classes.find((x) => students.some((s) => s.cls === x.id)), pool = quizPool(c);
     o.pool = pool.length > 10;
-    o.types = QZ_T.filter(([t]) => t !== 'juz').every(([t]) => !!quizQ(pool, t)); // juz starts: tested on a student who has one
+    o.types = QZ_T.filter(([t]) => t !== 'juz' && t !== 'similar').every(([t]) => !!quizQ(pool, t)); // juz starts and similar ayahs: tested on a student who has them
     const q = (() => { for (let i = 0; i < 20; i++) { const x = quizQ(pool, 'complete'); if (x) return x; } })(), full = ayWords(q.g).join(' ');
     o.right = full.startsWith(q.text.replace(' …', '')) && full.includes(q.ans.replace(' …', '')) && q.opts.includes(q.ans) && q.opts.length === 3;
     const nx = quizQ(pool, 'next'); o.next = ayWords(nx.g + 1).join(' ').startsWith(nx.ans.replace(' …', ''));
     busy = false; go({ name: 'screen', id: c.id }); render(true); await sleep(200);
     document.getElementById('scrQuiz').click(); await sleep(300);
     o.screen = view.name === 'quiz' && !!document.querySelector('#qzBox .qzh');
-    document.getElementById('qzShow').click(); await sleep(100); o.shown = !!document.querySelector('#qzBox .qzopt.ok, #qzBox .qzo .chip.ok');
+    document.getElementById('qzShow').click(); await sleep(100); o.shown = QZ.show && !!document.querySelector('#qzBox .qzref'); // every kind shows where the ayah is once revealed
     document.getElementById('qzNext').click(); await sleep(100); o.second = /Question 2 of 10/.test(document.getElementById('qzBox').textContent);
     // tapping an answer: right is green, a wrong pick red, and the score counts right answers
     document.querySelector('[data-qzt="surah"]').click(); await sleep(100); // one fixed kind: mixed rounds can draw "in order", which has no A/B/C
@@ -920,6 +920,32 @@ try {
     return o;
   });
   ok('daily reminders file for the family, and how does the juz start', Object.values(rm).every((v) => v === true), JSON.stringify(rm));
+
+  // quiz games: team battle, name wheel, similar ayahs, arrange the words, where on the page
+  const gm = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, box = () => document.getElementById('qzBox');
+    const hana = allStudents.find((x) => x.id === 's6'), sq = quizQ(stPool(hana), 'similar');
+    o.similar = !!sq && sq.ans === qN(AY_SURAH[sq.g]) && (simMap().get(sq.g) || []).some((x) => x.m.some((y) => sq.opts.includes(qN(AY_SURAH[y]))));
+    const a = ayahSpot(SURAH_FIRST[0]), b = ayahSpot(SURAH_FIRST[1]), n = ayahSpot(SURAH_FIRST[113]);
+    o.spot = a.p === 1 && a.side === 'R' && a.part === 1 && b.p === 2 && b.side === 'L' && n.p === 604 && n.side === 'L';
+    const c = classes.find((x) => students.some((s) => s.cls === x.id));
+    QZ = null; busy = false; go({ name: 'quiz', id: c.id }); render(true); await sleep(200);
+    document.querySelector('[data-qzt="arrange"]').click(); await sleep(100);
+    { const q = QZ.q; for (let i = 0; i < q.words.length; i++) { document.querySelector(`[data-qw="${i}"]`).click(); await sleep(30); } }
+    o.arrange = QZ.show && QZ.right === 1 && /Right!/.test(box().textContent);
+    document.querySelector('[data-qzt="where"]').click(); await sleep(100);
+    document.querySelector(`[data-qp="${QZ.q.ans}"]`).click(); await sleep(100); o.where = QZ.right === 1 && !!box().querySelector('.qzband.ok');
+    document.querySelector('[data-qtm="2"]').click(); await sleep(100); o.board = box().querySelectorAll('.qzteam').length === 2;
+    for (let i = 0; i < 10; i++) { document.getElementById('qzShow').click(); await sleep(30); document.querySelector('[data-tm="0"]').click(); await sleep(30); }
+    o.win = QZ.win === 0 && !!box().querySelector('.qzwin.t0') && /Team 1 wins/.test(box().textContent);
+    document.getElementById('qzAgain').click(); await sleep(100);
+    document.getElementById('qzSpin').click(); await sleep(2600);
+    const names = students.filter((s) => s.cls === c.id).map((s) => s.name);
+    o.wheel = !!QZ.who && names.includes(QZ.who) && box().querySelector('.qzwho').textContent.includes(QZ.who);
+    document.querySelector('[data-qtm="0"]').click(); busy = false; go({ name: 'list' }); render(true);
+    return o;
+  });
+  ok('quiz games: team battle, name wheel, similar ayahs, arrange the words, where on the page', Object.values(gm).every((v) => v === true), JSON.stringify(gm));
 
   // reset
   page.once('dialog', (d) => d.accept());
