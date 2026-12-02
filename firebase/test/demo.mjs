@@ -980,6 +980,20 @@ try {
   });
   ok('more quiz: surah start and end, counting and order, timer, question of the day, quiz points', Object.values(qm).every((v) => v === true), JSON.stringify(qm));
 
+  // "What's new" on Today: once per device, buttons to try the new things
+  const wn = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {};
+    try { localStorage.removeItem(WN_KEY); } catch (_) {}
+    busy = false; go({ name: 'today' }); render(true); await sleep(200);
+    const card = document.querySelector('.wnew'); o.shown = !!card && card.querySelectorAll('li').length === 5;
+    AR = true; render(true); await sleep(200); const ar = document.querySelector('.wnew'); o.arabic = !!ar && !/[A-Za-z]{3,}/.test(ar.innerText.replace(/[A-Z][a-z]+-[A-Za-z']+/g, '')); AR = false; render(true); await sleep(200);
+    document.querySelector('.wnew [data-wn="quiz"]').click(); await sleep(200); o.tryQuiz = view.name === 'quiz';
+    busy = false; go({ name: 'today' }); render(true); await sleep(200); o.once = !document.querySelector('.wnew');
+    busy = false; go({ name: 'list' }); render(true);
+    return o;
+  });
+  ok("What's new on Today: shown once, in Arabic too, with a button to try the quiz", Object.values(wn).every((v) => v === true), JSON.stringify(wn));
+
   // reset
   page.once('dialog', (d) => d.accept());
   await reloadBy(() => page.click('#hifzDemoReset'));

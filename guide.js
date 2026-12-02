@@ -11,7 +11,9 @@ const gradeScale=()=>{const g=GRD();return [["Excellent","No mistakes"],["Very g
 const SESSION_STEPS=["Mark attendance. If the student is late, the arrival time fills in by itself.",
   "Last week's homework: tick Done or Not done.",
   "New hifz: the student recites today's portion from memory (shown under \"Recited\"). Count the mistakes and type the number. The grade fills in by itself.",
-  "Review: the surahs are already filled from today's plan. The student recites them; type the mistakes next to each surah. The grade fills in by itself.",
+  "Review: the surahs of today's plan are listed. When the student has reviewed, tap Near, Far or Near and far (review is not counted until you do). Tap a surah he did not read, and count the mistakes. The grade fills in by itself.",
+  "Mistakes in the mushaf: choose the kind (forgot, prompted, mixed up, tajweed, letter, vowel) and tap the word. For a letter or vowel mistake, then tap the letter.",
+  "If he did not recite, choose why: not prepared (this one takes off points), no time in class, or unwell.",
   "Tick any behaviour you saw, write a short note if needed, then Save."];
 const TYPE_GUIDE={
   session:SESSION_STEPS,
