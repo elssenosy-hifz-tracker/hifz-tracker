@@ -192,3 +192,15 @@ function qotdHTML(c,big){const q=qotdQ(c);if(!q)return "";const ar=typeof AR!=="
     <div class="qotdt${q.plain?"":" qzq"}" dir="${q.plain?"auto":"rtl"}" data-noar>${esc(q.text)}</div><div class="qotdo">${q.opts.map((o,i)=>`<button type="button" class="qdo" data-qdo="${o===q.ans?1:0}"><b data-noar>${L[i]}</b> <span class="${q.names?"":"qzq"}" dir="${q.names?"auto":"rtl"}" data-noar>${esc(o)}</span></button>`).join("")}</div>
     <p class="small qotdr" data-noar>${esc(qN(AY_SURAH[q.g]))} ${ar?toAr(n):n}</p></div>`}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-qdo]");if(!b)return;const box=b.closest(".qotd");if(!box||box.classList.contains("done"))return;box.classList.add("done");b.classList.add(b.dataset.qdo==="1"?"ok":"bad")});
+
+// ----- 7. "What's new" on Today, once for each device: the features added in December 2026, with a button to try them -----
+const WN_KEY="hifz.new.2026-12";
+function whatsNewHTML(){try{if(localStorage.getItem(WN_KEY)==="1")return ""}catch(_){return ""}const c=classes.find(x=>students.some(s=>s.cls===x.id)),st=students[0];
+  return `<div class="panel wnew"><div class="head"><h3>What's new</h3><button type="button" class="sm" data-wn="ok">Got it</button></div><ul class="wnl">
+    <li><b>Class quiz and games</b> <span>on the class screen: teams, a name wheel, a timer, and ${QZ_T.length} kinds of question.</span>${c?` <button type="button" class="link" data-wn="quiz" data-c="${c.id}">Try it</button>`:""}</li>
+    <li><b>Question of the day</b> <span>for each class, on its Today page and on the class screen.</span></li>
+    <li><b>On the student page</b> <span>a quiz from his hifz, a page map, the last 7 days, kinds of mistakes, and daily reminders to send to the family.</span>${st?` <button type="button" class="link" data-wn="st" data-s="${st.id}">See a student</button>`:""}</li>
+    <li><b>Recording</b> <span>letter and vowel mistakes in the mushaf; review counts only when you mark it; "Review only" pauses new hifz for one student.</span></li>
+    <li><b>Plan sheets</b> <span>a month fits on one page for each student.</span></li></ul></div>`}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-wn]");if(!b)return;try{localStorage.setItem(WN_KEY,"1")}catch(_){}
+  const k=b.dataset.wn;if(k==="quiz"){QZ=null;go({name:"quiz",id:b.dataset.c})}else if(k==="st")go({name:"student",id:b.dataset.s});else{const n=b.closest(".wnew");if(n)n.remove()}});
