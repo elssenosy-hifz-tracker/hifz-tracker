@@ -8,7 +8,8 @@ function moreInit(){if(!db)return;
 
 // ----- 1. ready streak -----
 const STREAK_BADGES=[10,25,50,100];
-function streakOf(st){const ses=events.filter(e=>e.sid===st.id&&e.type==="session").sort((a,b)=>a.date.localeCompare(b.date)||((a.t||0)-(b.t||0)));
+function streakOf(st){return memo("stk|"+st.id,()=>streakOf0(st))}
+function streakOf0(st){const ses=evOf(st.id).filter(e=>e.type==="session").sort((a,b)=>a.date.localeCompare(b.date)||((a.t||0)-(b.t||0)));
   let cur=0,best=0;const dots=[];
   for(const e of ses){if(e.att==="excused")continue;let k;if(e.att==="absent"){k="gray";cur=0}else if((e.hifzNR||e.revNR)&&nrBad(e)){k="bad";cur=0}else if(e.hifzNR||e.revNR){continue}else{k="ok";cur++;if(cur>best)best=cur}dots.push(k)}
   return {cur,best,dots:dots.slice(-10),next:STREAK_BADGES.find(b=>b>cur)}}
@@ -77,8 +78,10 @@ function parentCardHTML(st,img){useOrder(st);const pct=heartPct(st),cj=currentJu
 function wireParentCard(el,st){const b=el.querySelector("#pm_card");if(!b)return;b.onclick=()=>heartFont().then(()=>saveFile(`progress-${fileSafe(st.name)}-${iso(today())}.html`,parentCardHTML(st,heartImg(st,"progress",1600)),el.querySelector("#pm_msg")))}
 
 // ----- 6. test schedule -----
-function juzFinishDate(st){useOrder(st);const cj=currentJuz(st.pos);if(!cj)return null;const plan=weekPlan(st,today(),28);for(const d of plan){if(d.isHifz&&juzDoneList(d.end).includes(cj))return {juz:cj,date:iso(addDays(d.date,1))}}return null}
-function testsDue(){const out=[],t=iso(today()),wk=iso(addDays(today(),7));
+function juzFinishDate(st){useOrder(st);return memo("jf|"+st.id,()=>juzFinishDate0(st))}
+function juzFinishDate0(st){useOrder(st);const cj=currentJuz(st.pos);if(!cj)return null;const plan=weekPlan(st,today(),28);for(const d of plan){if(d.isHifz&&juzDoneList(d.end).includes(cj))return {juz:cj,date:iso(addDays(d.date,1))}}return null}
+function testsDue(){return memo("testsDue",testsDue0)}
+function testsDue0(){const out=[],t=iso(today()),wk=iso(addDays(today(),7));
   const open=schedule.filter(x=>!x.done).filter(x=>{const st=allStudents.find(s=>s.id===x.sid);if(!st||st.archived)return false;if(x.kind==="juz")return !events.some(e=>e.sid===x.sid&&e.type==="test"&&e.juz===x.juz&&e.date>=x.created);return !events.some(e=>e.sid===x.sid&&e.type==="monthly"&&e.date>=x.created)});
   for(const x of open)if(x.date<=wk)out.push({...x,st:allStudents.find(s=>s.id===x.sid),state:x.date<t?"late":x.date===t?"today":"planned"});
   for(const st of students){if(open.some(x=>x.sid===st.id))continue;const s=status(st,events);

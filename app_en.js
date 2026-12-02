@@ -182,9 +182,9 @@ const pagesOf=l=>Math.round(l/LINES*10)/10;
 // ---------- plan ----------
 // Near review: what was memorized on the last 10 hifz days (10 × daily amount). Far review: everything before it, split over the student's review cycle (3, 5, 7, 10 or 15 days; 7 by default).
 // Back after an absence: days since the student last attended a session (a week or more counts), so the first session back starts lighter.
-function awayDays(st,date){const d=iso(date||today());if(!st||(st.start&&st.start>iso(addDays(parse(d),-7))))return 0;let last="";
-  for(const e of events)if(e.sid===st.id&&e.type==="session"&&e.date<d&&e.date>last&&attended(e))last=e.date;
-  if(!last)return 0;const n=daysBetween(parse(last),parse(d));return n>=7?n:0}
+function awayDays(st,date){const d=iso(date||today());if(!st||(st.start&&st.start>iso(addDays(parse(d),-7))))return 0;return memo("aw|"+st.id+"|"+d,()=>{let last="";
+  for(const e of evOf(st.id))if(e.type==="session"&&e.date<d&&e.date>last&&attended(e))last=e.date;
+  if(!last)return 0;const n=daysBetween(parse(last),parse(d));return n>=7?n:0})}
 // The lighter portion for that first session back: half of today's usual portion (null when it would not be smaller).
 function lightEnd(st){if(!awayDays(st,today()))return null;useOrder(st);const ends=plannedEnds(st),wk=(st.days||[]).length;if(!ends.length)return null;
   const full=ends[Math.min(wk,ends.length)-1],h=portionEnd(st.pos,Math.max(1,(full-st.pos)/2));return h>st.pos+0.01&&h<full-0.01?h:null}
@@ -247,9 +247,19 @@ function weekPlan(st,start,n){useOrder(st);let pos=st.pos;const out=[];
 function plannedEnds(st){ // cumulative ends for 1..7 hifz days from current position
   useOrder(st);let pos=st.pos;const out=[];for(let k=1;k<=7&&pos<TOTAL;k++){pos=stEnd(pos,st.amount);out.push(pos)}return out}
 
-function status(st,evs){
+// Speed: work that depends only on the records is done once and kept until the records change (every change arrives as a new
+// list from the database) or the day changes. Tests that change records in place call memoClear().
+const MEMO=new Map(),MEMO_ON={};
+function memo(key,fn){const d=iso(today());if(MEMO_ON.e!==events||MEMO_ON.m!==marks||MEMO_ON.s!==allStudents||MEMO_ON.c!==classes||MEMO_ON.b!==breaks||MEMO_ON.cfg!==settings||MEMO_ON.sc!==(typeof schedule!=="undefined"?schedule:null)||MEMO_ON.n!==events.length+"|"+marks.length||MEMO_ON.d!==d){
+    MEMO.clear();Object.assign(MEMO_ON,{e:events,m:marks,s:allStudents,c:classes,b:breaks,cfg:settings,sc:typeof schedule!=="undefined"?schedule:null,n:events.length+"|"+marks.length,d})}
+  if(MEMO.has(key))return MEMO.get(key);const v=fn();MEMO.set(key,v);return v}
+const memoClear=()=>MEMO.clear();
+// each student's records, found once
+const evOf=sid=>memo("bySid",()=>{const m=new Map();for(const e of events){let l=m.get(e.sid);if(!l)m.set(e.sid,l=[]);l.push(e)}return m}).get(sid)||[];
+function status(st,evs){if(evs!==events||!st||!st.id)return status0(st,evs);useOrder(st);return memo("st|"+st.id,()=>status0(st,evs))}
+function status0(st,evs){
   useOrder(st);
-  const chips=[];const mine=evs.filter(e=>e.sid===st.id).sort((a,b)=>String(b.date).localeCompare(String(a.date))||((b.t||0)-(a.t||0)));
+  const chips=[];const mine=(evs===events?evOf(st.id).slice():evs.filter(e=>e.sid===st.id)).sort((a,b)=>String(b.date).localeCompare(String(a.date))||((b.t||0)-(a.t||0)));
   const sessions=mine.filter(e=>e.type==="session");
   const lastS=sessions[0], lastPresent=sessions.find(e=>e.att!=="absent");
   const lastHifz=sessions.find(e=>e.att!=="absent"&&e.hifzLines>0);
@@ -1034,13 +1044,14 @@ function errSurahs(st){useOrder(st);const set=new Set();
   for(const[a,b]of PREV_R)globalPieces(a,b,[]).forEach(p=>set.add(p.s));
   return SEQ_SURAHS.filter(s=>set.has(s))}
 // the sessions where the teacher heard the student (not buddies): [date, rows {s,a1,a2}] for review and new hifz
-function heardDates(st){return keepOrder(()=>{useOrder(st);const out=[];for(const e of events){if(e.sid!==st.id||e.type!=="session"||!attended(e))continue;
-  const h=(e.hifzRows||[]).length?e.hifzRows:Number(e.hifzLines)>0&&e.from!=null&&e.to!=null?pieces(Number(e.from),Number(e.to)):[];const R=[...(e.revRows||[]),...h];if(R.length)out.push([e.date,R])}return out})}
+function heardDates(st){return memo("hd|"+st.id,()=>keepOrder(()=>{useOrder(st);const out=[];for(const e of evOf(st.id)){if(e.type!=="session"||!attended(e))continue;
+  const h=(e.hifzRows||[]).length?e.hifzRows:Number(e.hifzLines)>0&&e.from!=null&&e.to!=null?pieces(Number(e.from),Number(e.to)):[];const R=[...(e.revRows||[]),...h];if(R.length)out.push([e.date,R])}return out}))}
 // A mistake place is held once the teacher has heard it 3 times on later days (later sessions that covered the ayah with no new mistake there).
-function errorBook(st){const map=new Map(),fixed=new Set(st.fixed||[]);
+function errorBook(st){return memo("eb|"+st.id,()=>errorBook0(st))}
+function errorBook0(st){const map=new Map(),fixed=new Set(st.fixed||[]);
   const get=(s,a)=>{const k=s+":"+a;let r=map.get(k);if(!r){r={k,s,a,count:0,kinds:new Set(),last:"",words:new Map()};map.set(k,r)}return r};
   for(const m of marks)if(m.sid===st.id&&!m.fixed){const p=wordPlace(m.w),r=get(p.s,p.a);r.count++;r.kinds.add(m.k);if(m.date>r.last)r.last=m.date;const o=r.words.get(m.w)||{n:0,k:m.k};o.n++;o.k=m.k;r.words.set(m.w,o)}
-  events.filter(e=>e.sid===st.id&&Array.isArray(e.errs)).forEach(e=>e.errs.forEach(x=>{const r=get(x.s,x.a);r.count++;r.kinds.add(x.k);if(e.date>r.last)r.last=e.date}));
+  evOf(st.id).filter(e=>Array.isArray(e.errs)).forEach(e=>e.errs.forEach(x=>{const r=get(x.s,x.a);r.count++;r.kinds.add(x.k);if(e.date>r.last)r.last=e.date}));
   const H=map.size?heardDates(st):[];
   for(const r of map.values()){const ds=new Set();for(const[d,R]of H)if(d>r.last&&R.some(x=>x.s===r.s&&r.a>=(x.a1||1)&&r.a<=(x.a2||999)))ds.add(d);r.clean=ds.size;r.held=ds.size>=3}
   return [...map.values()].map(r=>({...r,manual:fixed.has(r.k),fixed:fixed.has(r.k)||r.held})).sort((a,b)=>(b.count-a.count)||b.last.localeCompare(a.last))}

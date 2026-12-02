@@ -133,7 +133,8 @@ function behindPlan(st){
   const exp=stEnd(p0,st.amount,n)-p0,got=(Number(st.pos)||0)-p0;
   if(exp<=0||got>=exp*0.5)return null;
   return {got:pagesOf(got),exp:pagesOf(exp)}}
-function alertsFor(st){
+function alertsFor(st){return memo("al|"+st.id,()=>alertsFor0(st))}
+function alertsFor0(st){
   useOrder(st);const out=[],s=status(st,events),ses=s.sessions;
   if(ses.length>=2&&ses[0].att==="absent"&&ses[1].att==="absent"){let k=0;while(k<ses.length&&ses[k].att==="absent")k++;out.push([0,"bad",`Absent ${k} classes in a row`])}
   const nr=ses.filter(e=>daysBetween(parse(e.date),today())<14&&(e.hifzNR||e.revNR)).length;
