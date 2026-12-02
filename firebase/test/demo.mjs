@@ -994,6 +994,22 @@ try {
   });
   ok("What's new on Today: shown once, in Arabic too, with a button to try the quiz", Object.values(wn).every((v) => v === true), JSON.stringify(wn));
 
+  // class challenge: the person setting it chooses new hifz, or new hifz and review
+  const chg = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, c = classes.find((x) => students.some((s) => s.cls === x.id));
+    const keep = c.challenge; c.challenge = { month: ymNow2(), pages: 10 }; const h = challengeData(c).done; c.challenge = { month: ymNow2(), pages: 10, rev: true }; const hr = challengeData(c).done;
+    o.counts = hr > h; if (keep === undefined) delete c.challenge; else c.challenge = keep;
+    busy = false; go({ name: 'today', cls: c.id }); render(true); await sleep(200);
+    const f = document.querySelector(`[data-chf="${c.id}"]`); o.select = !!f && !!f.querySelector('select');
+    if (f) { f.querySelector('input').value = '20'; f.querySelector('select').value = 'hr'; f.requestSubmit(); await sleep(400); }
+    const cc = classes.find((x) => x.id === c.id); o.saved = !!cc.challenge && cc.challenge.rev === true && cc.challenge.pages === 20;
+    busy = false; render(true); await sleep(150); o.label = /Counts: new hifz and review|يُحسب: الحفظ الجديد والمراجعة/.test(document.body.innerText);
+    await db.doc('classes/' + c.id).update({ challenge: null }); await sleep(150);
+    busy = false; go({ name: 'list' }); render(true);
+    return o;
+  });
+  ok('class challenge can count new hifz and review', Object.values(chg).every((v) => v === true), JSON.stringify(chg));
+
   // reset
   page.once('dialog', (d) => d.accept());
   await reloadBy(() => page.click('#hifzDemoReset'));
