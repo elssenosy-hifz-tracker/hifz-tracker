@@ -947,6 +947,39 @@ try {
   });
   ok('quiz games: team battle, name wheel, similar ayahs, arrange the words, where on the page', Object.values(gm).every((v) => v === true), JSON.stringify(gm));
 
+  // more quiz: surah start/end, counting and order, timer, question of the day, points into the record
+  const qm = await page.evaluate(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), o = {}, box = () => document.getElementById('qzBox'), t = iso(today());
+    const c = classes.find((x) => students.some((s) => s.cls === x.id)), pool = quizPool(c), S = (q) => AY_SURAH[q.g];
+    const ss = quizQ(pool, 'sstart'), se = quizQ(pool, 'send'), cn = quizQ(pool, 'count'), sn = quizQ(pool, 'snum'), af = quizQ(pool, 'after');
+    o.kinds = !!(ss && se && cn && sn && af) && ayWords(SURAH_FIRST[S(ss)]).join(' ').startsWith(ss.ans.replace(' …', '')) && cn.ans === String(QD.verses[S(cn)]) && sn.ans === String(S(sn) + 1) && af.ans === qN(S(af) + 1)
+      && [ss, se, cn, sn, af].every((q) => q.opts.length === 3 && q.opts.includes(q.ans));
+    // question of the day: the same all day, and it answers on a tap
+    const q1 = qotdQ(c); delete QOTD[t + '|' + c.id]; const q2 = qotdQ(c); o.qotdSame = !!q1 && q1.text === q2.text && q1.ans === q2.ans;
+    busy = false; go({ name: 'today', cls: c.id }); render(true); await sleep(200);
+    const qd = document.querySelector('.qotd'); o.qotdShown = !!qd; if (qd) { qd.querySelector('[data-qdo="1"]').click(); await sleep(50); o.qotdTap = qd.classList.contains('done') && qd.querySelector('[data-qdo="1"]').classList.contains('ok'); }
+    // timer
+    QZ = null; busy = false; go({ name: 'quiz', id: c.id }); render(true); await sleep(150);
+    document.querySelector('[data-qzt="surah"]').click(); await sleep(50); document.getElementById('qzTimer').click(); await sleep(100);
+    o.timerBar = !!box().querySelector('.qztime'); QZ.tEnd = Date.now() + 200; await sleep(900);
+    o.timeUp = QZ.show && QZ.timeUp && /Time is up/.test(box().textContent);
+    document.getElementById('qzTimer').click(); await sleep(50);
+    // the wheel's student gets a point for a right answer
+    document.querySelector('[data-qzt="surah"]').click(); await sleep(50); document.getElementById('qzSpin').click(); await sleep(2600);
+    const who = QZ.whoId; document.querySelector(`[data-qa="${QZ.q.opts.indexOf(QZ.q.ans)}"]`).click(); await sleep(100);
+    const wb = document.getElementById('qzWhoPts'); o.whoBtn = !!wb; if (wb) { wb.click(); await sleep(400); }
+    const pe = events.find((e) => e.sid === who && e.type === 'points' && e.reason === 'Class quiz: right answer' && e.date === t); o.whoPts = !!pe && pe.pts === 1;
+    if (pe) await db.doc('events/' + pe.id).delete();
+    // a student's round adds its points to his record
+    QZ = null; busy = false; go({ name: 'quiz', sid: 's2' }); render(true); await sleep(150); QZ.i = QZ.n; QZ.right = 3; document.querySelector('[data-qzt="surah"]').click(); QZ.i = QZ.n; QZ.right = 3; document.getElementById('qzTimer').click(); document.getElementById('qzTimer').click(); await sleep(100);
+    const pb = document.getElementById('qzPts'); o.ptsBtn = !!pb; if (pb) { pb.click(); await sleep(400); }
+    const pe2 = events.find((e) => e.sid === 's2' && e.type === 'points' && e.reason === 'Quiz: 3 of 10 right'); o.pts = !!pe2 && pe2.pts === 3;
+    if (pe2) await db.doc('events/' + pe2.id).delete();
+    busy = false; go({ name: 'list' }); render(true);
+    return o;
+  });
+  ok('more quiz: surah start and end, counting and order, timer, question of the day, quiz points', Object.values(qm).every((v) => v === true), JSON.stringify(qm));
+
   // reset
   page.once('dialog', (d) => d.accept());
   await reloadBy(() => page.click('#hifzDemoReset'));
