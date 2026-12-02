@@ -169,7 +169,8 @@ function journeyPanel(st){return `<details class="panel jpanel"><summary><h3>Hif
 
 // ---------- 8. star of the month ----------
 const STAR2_FROM="2026-12";const starScore=(pts,days,ym)=>ym>=STAR2_FROM?pts:pts+days*2;
-function starOf(cid,ym){if(typeof adultCls==="function"&&adultCls(cid))return [];const list=classOrder(cid);const evs=events.filter(e=>String(e.date).slice(0,7)===ym);
+function starOf(cid,ym){return memo("star|"+cid+"|"+ym,()=>starOf0(cid,ym))}
+function starOf0(cid,ym){if(typeof adultCls==="function"&&adultCls(cid))return [];const list=classOrder(cid);const evs=events.filter(e=>String(e.date).slice(0,7)===ym);
   const sc=list.map(st=>{const mine=evs.filter(e=>e.sid===st.id);const days=new Set(mine.filter(e=>e.type==="session"&&attended(e)).map(e=>e.date)).size;const pts=mine.reduce((t,e)=>t+ptsOf(e),0);const lines=mine.filter(e=>e.type==="session").reduce((t,e)=>t+(e.hifzLines||0),0);return {st,pts,days,lines,score:starScore(pts,days,ym)}}).filter(x=>x.days>0).sort((a,b)=>b.score-a.score||b.lines-a.lines);
   return sc}
 const ymLabel=ym=>{const [y,m]=ym.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString(LOC(),{month:"long",year:"numeric"})};

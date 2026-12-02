@@ -368,8 +368,8 @@ try {
     o.why = nr('prep') && nr(null) && !nr('time') && !nr('ill');
     // the quick screen asks why
     busy = false; go({ name: 'session', id: kid.id }); render(true); await sleep(250);
-    document.querySelector('[data-qatt="present"]').click(); await sleep(100); document.querySelector('[data-qh="nr"]').click(); await sleep(150);
-    const w = document.querySelector('#qNrWhy'); o.ask = !!w && !w.hidden;
+    document.querySelector('[data-qatt="present"]').click(); await sleep(100); o.hiddenFirst = document.querySelector('#qNrWhy').offsetParent === null; document.querySelector('[data-qh="nr"]').click(); await sleep(150);
+    const w = document.querySelector('#qNrWhy'); o.ask = !!w && !w.hidden && w.offsetParent !== null;
     w.querySelector('[data-qnrw="time"]').click(); await sleep(100); o.picked = document.querySelector('#s_nrwhy').value === 'time' && w.querySelector('[data-qnrw="time"]').classList.contains('on') && !document.querySelector('[data-qwhy].on');
     busy = false; go({ name: 'list' }); render(true);
     // no minus points: from the day it is ticked
@@ -404,14 +404,14 @@ try {
     const awayAll = (st) => { for (const e of events) if (e.sid === st.id && e.type === 'session' && e.date >= cut) { saved.push([e, e.att]); e.att = 'absent'; } };
     const undo = () => { for (const [e, a] of saved.splice(0)) e.att = a; };
     let st = null;
-    for (const s of students) { if (!events.some((e) => e.sid === s.id && e.type === 'session' && e.date < cut && attended(e))) continue; awayAll(s); if (awayDays(s, today()) >= 7 && lightEnd(s) != null) { st = s; break; } undo(); }
+    for (const s of students) { if (!events.some((e) => e.sid === s.id && e.type === 'session' && e.date < cut && attended(e))) continue; awayAll(s); memoClear(); if (awayDays(s, today()) >= 7 && lightEnd(s) != null) { st = s; break; } undo(); memoClear(); }
     o.found = !!st;
     if (st) {
       busy = false; go({ name: 'student', id: st.id }); render(true); await sleep(150); o.studentBanner = !!document.querySelector('.awayb');
       busy = false; go({ name: 'session', id: st.id }); render(true); await sleep(250);
       const hs = document.querySelector('#s_hifz'); o.formBanner = !!document.querySelector('#sForm .awayb');
       o.light = hs.options[hs.selectedIndex].textContent.startsWith('Lighter start') && Math.abs(Number(hs.value) - lightEnd(st)) < 0.01;
-      undo();
+      undo(); memoClear();
     }
     busy = false; go({ name: 'list' }); render(true);
     const c = classes.find((x) => students.some((s) => s.cls === x.id)), kid = students.find((s) => s.cls === c.id), was = c.adult;
@@ -850,11 +850,11 @@ try {
     document.getElementById('qzShow').click(); await sleep(100); o.shown = QZ.show && !!document.querySelector('#qzBox .qzref'); // every kind shows where the ayah is once revealed
     document.getElementById('qzNext').click(); await sleep(100); o.second = /Question 2 of 10/.test(document.getElementById('qzBox').textContent);
     // tapping an answer: right is green, a wrong pick red, and the score counts right answers
-    document.querySelector('[data-qzt="surah"]').click(); await sleep(100); // one fixed kind: mixed rounds can draw "in order", which has no A/B/C
+    (() => { const k = document.getElementById('qzKind'); k.value = 'surah'; k.dispatchEvent(new Event('change')); })(); await sleep(100); // one fixed kind: mixed rounds can draw "in order", which has no A/B/C
     const q3 = QZ.q, wi = q3.opts.findIndex((x) => x !== q3.ans); document.querySelector(`[data-qa="${wi}"]`).click(); await sleep(100);
     o.tapWrong = !!document.querySelector('#qzBox .qzopt.bad') && !!document.querySelector('#qzBox .qzopt.ok') && QZ.right === 0 && /Not this time/.test(document.getElementById('qzBox').textContent);
     document.getElementById('qzNext').click(); await sleep(100); const q4 = QZ.q; document.querySelector(`[data-qa="${q4.opts.indexOf(q4.ans)}"]`).click(); await sleep(100); o.tapRight = QZ.right === 1 && /Right!/.test(document.getElementById('qzBox').textContent);
-    document.querySelector('[data-qzt="order"]').click(); await sleep(100); for (const k of [0, 1, 2]) { document.querySelector(`[data-qo="${k}"]`).click(); await sleep(60); } o.tapOrder = QZ.show && QZ.right === 1 && /Right!/.test(document.getElementById('qzBox').textContent);
+    (() => { const k = document.getElementById('qzKind'); k.value = 'order'; k.dispatchEvent(new Event('change')); })(); await sleep(100); for (const k of [0, 1, 2]) { document.querySelector(`[data-qo="${k}"]`).click(); await sleep(60); } o.tapOrder = QZ.show && QZ.right === 1 && /Right!/.test(document.getElementById('qzBox').textContent);
     busy = false; go({ name: 'list' }); render(true);
     // a mistake place heard clean on 3 later days is held by itself
     const st = students[0], d = (n) => iso(addDays(today(), -n)), w = ayahWord(110, 2), tmp = [];
@@ -930,10 +930,10 @@ try {
     o.spot = a.p === 1 && a.side === 'R' && a.part === 1 && b.p === 2 && b.side === 'L' && n.p === 604 && n.side === 'L';
     const c = classes.find((x) => students.some((s) => s.cls === x.id));
     QZ = null; busy = false; go({ name: 'quiz', id: c.id }); render(true); await sleep(200);
-    document.querySelector('[data-qzt="arrange"]').click(); await sleep(100);
+    (() => { const k = document.getElementById('qzKind'); k.value = 'arrange'; k.dispatchEvent(new Event('change')); })(); await sleep(100);
     { const q = QZ.q; for (let i = 0; i < q.words.length; i++) { document.querySelector(`[data-qw="${i}"]`).click(); await sleep(30); } }
     o.arrange = QZ.show && QZ.right === 1 && /Right!/.test(box().textContent);
-    document.querySelector('[data-qzt="where"]').click(); await sleep(100);
+    (() => { const k = document.getElementById('qzKind'); k.value = 'where'; k.dispatchEvent(new Event('change')); })(); await sleep(100);
     document.querySelector(`[data-qp="${QZ.q.ans}"]`).click(); await sleep(100); o.where = QZ.right === 1 && !!box().querySelector('.qzband.ok');
     document.querySelector('[data-qtm="2"]').click(); await sleep(100); o.board = box().querySelectorAll('.qzteam').length === 2;
     for (let i = 0; i < 10; i++) { document.getElementById('qzShow').click(); await sleep(30); document.querySelector('[data-tm="0"]').click(); await sleep(30); }
@@ -960,18 +960,18 @@ try {
     const qd = document.querySelector('.qotd'); o.qotdShown = !!qd; if (qd) { qd.querySelector('[data-qdo="1"]').click(); await sleep(50); o.qotdTap = qd.classList.contains('done') && qd.querySelector('[data-qdo="1"]').classList.contains('ok'); }
     // timer
     QZ = null; busy = false; go({ name: 'quiz', id: c.id }); render(true); await sleep(150);
-    document.querySelector('[data-qzt="surah"]').click(); await sleep(50); document.getElementById('qzTimer').click(); await sleep(100);
+    (() => { const k = document.getElementById('qzKind'); k.value = 'surah'; k.dispatchEvent(new Event('change')); })(); await sleep(50); document.getElementById('qzTimer').click(); await sleep(100);
     o.timerBar = !!box().querySelector('.qztime'); QZ.tEnd = Date.now() + 200; await sleep(900);
     o.timeUp = QZ.show && QZ.timeUp && /Time is up/.test(box().textContent);
     document.getElementById('qzTimer').click(); await sleep(50);
     // the wheel's student gets a point for a right answer
-    document.querySelector('[data-qzt="surah"]').click(); await sleep(50); document.getElementById('qzSpin').click(); await sleep(2600);
+    (() => { const k = document.getElementById('qzKind'); k.value = 'surah'; k.dispatchEvent(new Event('change')); })(); await sleep(50); document.getElementById('qzSpin').click(); await sleep(2600);
     const who = QZ.whoId; document.querySelector(`[data-qa="${QZ.q.opts.indexOf(QZ.q.ans)}"]`).click(); await sleep(100);
     const wb = document.getElementById('qzWhoPts'); o.whoBtn = !!wb; if (wb) { wb.click(); await sleep(400); }
     const pe = events.find((e) => e.sid === who && e.type === 'points' && e.reason === 'Class quiz: right answer' && e.date === t); o.whoPts = !!pe && pe.pts === 1;
     if (pe) await db.doc('events/' + pe.id).delete();
     // a student's round adds its points to his record
-    QZ = null; busy = false; go({ name: 'quiz', sid: 's2' }); render(true); await sleep(150); QZ.i = QZ.n; QZ.right = 3; document.querySelector('[data-qzt="surah"]').click(); QZ.i = QZ.n; QZ.right = 3; document.getElementById('qzTimer').click(); document.getElementById('qzTimer').click(); await sleep(100);
+    QZ = null; busy = false; go({ name: 'quiz', sid: 's2' }); render(true); await sleep(150); QZ.i = QZ.n; QZ.right = 3; (() => { const k = document.getElementById('qzKind'); k.value = 'surah'; k.dispatchEvent(new Event('change')); })(); QZ.i = QZ.n; QZ.right = 3; document.getElementById('qzTimer').click(); document.getElementById('qzTimer').click(); await sleep(100);
     const pb = document.getElementById('qzPts'); o.ptsBtn = !!pb; if (pb) { pb.click(); await sleep(400); }
     const pe2 = events.find((e) => e.sid === 's2' && e.type === 'points' && e.reason === 'Quiz: 3 of 10 right'); o.pts = !!pe2 && pe2.pts === 3;
     if (pe2) await db.doc('events/' + pe2.id).delete();

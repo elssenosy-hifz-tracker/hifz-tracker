@@ -2,7 +2,7 @@
 // ---------- quick session page (v24) ----------
 function classOrder(cls){const ml=s=>{useOrder(s);return (Number(s.pos)||0)+PREV_LINES};const r=students.filter(s=>s.cls===cls).map(s=>[ml(s),s]).sort((a,b)=>a[0]-b[0]||String(a[1].name).localeCompare(String(b[1].name))).map(x=>x[1]);const cur=allStudents.find(s=>s.id===view.id);if(cur)useOrder(cur);return r}
 const sesWork=e=>!attended(e)||Number(e.hifzLines)>0||e.hifzRepeat||(e.revType&&e.revType!=="none")||e.hifzNR||e.revNR;
-const doneToday=sid=>events.some(e=>e.type==="session"&&e.sid===sid&&e.date===iso(today())&&sesWork(e));
+const doneToday=sid=>memo("doneToday",()=>{const t=iso(today());return new Set(events.filter(e=>e.type==="session"&&e.date===t&&sesWork(e)).map(e=>e.sid))}).has(sid);
 function quickSession(el,f,st,c){
   const {hs,rt,hR,rR,hRows,rRows,planRows,ends,wk,sync,errs,errDraw}=c;let dup=c.dup;
   f.dataset.quick="1";f.classList.add("quick");
@@ -50,7 +50,7 @@ function quickSession(el,f,st,c){
    <div id="qWork">
    <div class="qcard" id="qHC"><div class="qh">2 · New hifz <span class="n">${esc(planH)}</span></div>
     <div class="qg q4"><button type="button" class="qb" data-qh="all" ${defEnd==null?"disabled":""}><i>✓</i>Recited all</button><button type="button" class="qb" data-qh="part" ${!ps.length?"disabled":""}><i>½</i>Part of it</button><button type="button" class="qb" data-qh="more" ${!ps.length?"disabled":""}><i>＋</i>More</button><button type="button" class="qb" data-qh="nr"><i>✕</i>Did not recite</button></div>
-    <div class="qtype qwhy" id="qNrWhy" hidden><span class="small muted">Why not recited?</span>${Object.entries(NR_WHY).map(([k,v])=>`<button type="button" class="qt" data-qnrw="${k}">${v}</button>`).join("")}</div>
+    <div class="qnrw" id="qNrWhy" hidden><span class="small muted">Why not recited?</span>${Object.entries(NR_WHY).map(([k,v])=>`<button type="button" class="qt" data-qnrw="${k}">${v}</button>`).join("")}</div>
     <button type="button" class="qxt" data-qx="qHC">✎ Mistakes and details</button>
     <div class="qwr qx"><button type="button" class="link sm" id="qWrite">✎ Write what he recited</button></div><div class="qcust" id="qCust" hidden></div>
     <button type="button" class="qb wide qrep qx" id="qRep"><i>↻</i><span class="qrt">Repeat next class</span><small class="qrs">Saves his mistakes, keeps the same portion for next class</small></button>

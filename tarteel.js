@@ -185,7 +185,8 @@ const buddyMist=e=>e.mistakes!=null?`${e.mistakes} ${e.mistakes===1?"mistake":"m
 function buddyBody(e){return `<b>Buddy review</b> to ${esc(e.helperName||"a classmate")}: ${esc(buddyRowsText(e))}`}
 
 // ===== 16. smarter alerts =====
-function extraAlerts(st){const out=[],t=today(),ses=events.filter(e=>e.sid===st.id&&e.type==="session"&&attended(e)).sort((a,b)=>b.date.localeCompare(a.date));
+function extraAlerts(st){return memo("xal|"+st.id,()=>extraAlerts0(st))}
+function extraAlerts0(st){const out=[],t=today(),ses=evOf(st.id).filter(e=>e.type==="session"&&attended(e)).sort((a,b)=>b.date.localeCompare(a.date));
   const rec=ses.filter(e=>daysBetween(parse(e.date),t)<14);
   if(rec.length>=3&&rec.every(e=>!(Number(e.hifzLines)>0))&&st.pos<TOTAL-0.05&&!breakFor(st,t)&&!rec.every(e=>e.hifzNR))out.push([1,"warn","Stuck: no new hifz for 2 weeks"]);
   const pg=e=>((Number(e.hifzLines)||0)+(e.revRows||[]).reduce((s,r)=>s+rowLines(r),0))/LINES,mi=e=>(Number(e.hifzMist)||0)+(Number(e.revMist)||0);

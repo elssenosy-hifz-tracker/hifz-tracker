@@ -62,7 +62,7 @@ function renderQuiz(el,sub){const st=view.sid?allStudents.find(s=>s.id===view.si
   const reset=()=>{QZ.q=null;QZ.show=false;QZ.pick=null;QZ.ord=[];QZ.who=null;QZ.whoId=null;QZ.whoPts=false;QZ.timeUp=false;QZ.tEnd=0};
   const kids=c?students.filter(s=>s.cls===c.id):[];
   sub.textContent=st?"Quiz · "+st.name:"Class quiz · "+c.name;
-  el.innerHTML=`${st?backBtn(esc(st.name),{name:"student",id:st.id}):backBtn("Class screen",{name:"screen",id:c.id})}<div class="filters" id="qzT"><button type="button" class="fbtn" data-qzt="mix">All kinds</button>${QZ_T.map(([k,l])=>`<button type="button" class="fbtn" data-qzt="${k}">${l}</button>`).join("")}</div>
+  el.innerHTML=`${st?backBtn(esc(st.name),{name:"student",id:st.id}):backBtn("Class screen",{name:"screen",id:c.id})}<div class="fields qzkind"><label>Kind of question<select id="qzKind"><option value="mix">All kinds</option>${QZ_T.map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></label></div>
     <div class="actions qzctl"><button id="qzFull">Full screen</button><button type="button" class="fbtn" id="qzTimer">⏱ 15 s</button>${c?`<span class="qztm"><span class="small">Teams:</span> <button type="button" class="fbtn" data-qtm="0">Off</button><button type="button" class="fbtn" data-qtm="2">2</button><button type="button" class="fbtn" data-qtm="3">3</button></span>${kids.length?`<button type="button" id="qzSpin">🎡 Who answers?</button>`:""}`:""}</div><div class="scr qz" id="qzBox"></div>`;
   wireBack(el);const box=el.querySelector("#qzBox"),ar=typeof AR!=="undefined"&&AR,L=ar?["أ","ب","ج"]:["A","B","C"],num=n=>ar?toAr(n):String(n);
   // was the question answered, and right?
@@ -82,7 +82,7 @@ function renderQuiz(el,sub){const st=view.sid?allStudents.find(s=>s.id===view.si
     b.querySelector("i").style.width=(left/QT*100)+"%";b.querySelector("span").textContent=ar?toAr(Math.ceil(left/1000)):String(Math.ceil(left/1000));if(!left){QZ.show=true;QZ.timeUp=true;draw()}};
   const pts=async(sid,n,why,btn)=>{if(btn)btn.disabled=true;try{await db.collection("events").add({sid,type:"points",date:iso(today()),t:Date.now(),pts:n,reason:why,...stampRec()});if(btn)btn.textContent=ar?"أُضيفت ✓":"Added ✓"}catch(_){if(btn)btn.disabled=false;errToast("Not saved. Try again.")}};
   const draw=()=>{clearInterval(tmI);tmI=null;const T=QZ.teams;el.querySelector("#qzTimer").classList.toggle("on",!!QZ.timer);if(!QZ.q&&(T||QZ.i<QZ.n)&&QZ.win==null)QZ.q=quizQ(QZ.pool,QZ.type);const q=QZ.q;
-    el.querySelectorAll("[data-qzt]").forEach(b=>b.classList.toggle("on",b.dataset.qzt===QZ.type));
+    {const k=el.querySelector("#qzKind");if(k)k.value=QZ.type}
     el.querySelectorAll("[data-qtm]").forEach(b=>b.classList.toggle("on",Number(b.dataset.qtm)===(T?T.length:0)));
     const board=T?`<div class="qzteams">${T.map((v,i)=>`<div class="qzteam t${i}"><span>Team ${num(i+1)}</span><b data-noar>${num(v)}</b></div>`).join("")}</div>`:"";
     const who=QZ.who?`<div class="qzwho">🎡 <b>${esc(QZ.who)}</b> <span>answers</span></div>`:"";
@@ -111,7 +111,7 @@ function renderQuiz(el,sub){const st=view.sid?allStudents.find(s=>s.id===view.si
     on("[data-qo]",b=>{if(QZ.show)return;const k=Number(b.dataset.qo),i=QZ.ord.indexOf(k);if(i>=0)QZ.ord.splice(i,1);else QZ.ord.push(k);if(QZ.ord.length===3)done(q);draw()});
     on("[data-qw]",b=>{if(QZ.show)return;QZ.ord.push(Number(b.dataset.qw));if(QZ.ord.length===q.words.length)done(q);draw()});
     on("[data-qwr]",b=>{if(QZ.show)return;QZ.ord.splice(Number(b.dataset.qwr),1);draw()})};
-  el.querySelectorAll("[data-qzt]").forEach(b=>b.onclick=()=>{QZ.type=b.dataset.qzt;QZ.i=0;QZ.right=0;reset();draw()});
+  el.querySelector("#qzKind").onchange=e=>{QZ.type=e.target.value;QZ.i=0;QZ.right=0;reset();draw()};
   el.querySelectorAll("[data-qtm]").forEach(b=>b.onclick=()=>{const n=Number(b.dataset.qtm);QZ.teams=n?Array(n).fill(0):null;QZ.win=null;QZ.i=0;QZ.right=0;reset();draw()});
   // the name wheel: the names run fast, slow down and stop on a student not picked lately
   const sp=el.querySelector("#qzSpin");if(sp)sp.onclick=()=>{const w=box.querySelector("#qzWheel");if(!w||sp.disabled)return;const names=kids.map(s=>s.name);

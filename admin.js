@@ -1,12 +1,14 @@
 // ---------- admin: school dashboard and teachers today on Today, people search, month report ----------
 const adT=(en,ar)=>typeof AR!=="undefined"&&AR?ar:en;
 // numbers for the school (only the schools on show when there are several)
-function adStats(from,to){const act=students.filter(s=>typeof schVisible!=="function"||schVisible(classes.find(c=>c.id===s.cls)||{id:""})||!s.cls),ids=new Set(act.map(s=>s.id));
+function adStats(from,to){return memo("ads|"+from+"|"+to+"|"+(typeof CUR_SCH!=="undefined"?CUR_SCH:""),()=>adStats0(from,to))}
+function adStats0(from,to){const act=students.filter(s=>typeof schVisible!=="function"||schVisible(classes.find(c=>c.id===s.cls)||{id:""})||!s.cls),ids=new Set(act.map(s=>s.id));
   const ses=events.filter(e=>e.type==="session"&&ids.has(e.sid)&&e.date>=from&&e.date<=to);
   const att=ses.filter(e=>e.att&&attended(e)).length,abs=ses.filter(e=>e.att==="absent").length,lines=ses.reduce((a,e)=>a+(e.hifzLines||0),0);
   const tests=events.filter(e=>e.type==="test"&&ids.has(e.sid)&&e.date>=from&&e.date<=to&&e.result==="pass");
   return {act,ids,ses,attPct:att+abs?Math.round(att*100/(att+abs)):null,pages:Math.round(lines/LINES*10)/10,tests}}
-function adFollow(t){const d14=iso(addDays(t,-13)),d=iso(t);return students.filter(s=>{const mine=events.filter(e=>e.type==="session"&&e.sid===s.id);
+function adFollow(t){return memo("adf|"+iso(t)+"|"+(typeof CUR_SCH!=="undefined"?CUR_SCH:""),()=>adFollow0(t))}
+function adFollow0(t){const d14=iso(addDays(t,-13)),d=iso(t);return students.filter(s=>{const mine=events.filter(e=>e.type==="session"&&e.sid===s.id);
   const abs=mine.filter(e=>e.date>=d14&&e.date<=d&&e.att==="absent").length,last=mine.filter(e=>attended(e)).sort((a,b)=>b.date.localeCompare(a.date))[0];
   return abs>=2||!last||last.date<d14}).map(s=>{const mine=events.filter(e=>e.type==="session"&&e.sid===s.id);const abs=mine.filter(e=>e.date>=d14&&e.date<=d&&e.att==="absent").length;return {s,why:abs>=2?adT(`absent ${abs} times in 2 weeks`,`غاب ${abs} مرات في أسبوعين`):adT("no recitation in 2 weeks","لم يسمّع منذ أسبوعين")}})}
 function adminDashHTML(){if(typeof isAdminV!=="function"||!isAdminV()||typeof schoolOn!=="function"||!schoolOn())return "";
