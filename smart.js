@@ -63,8 +63,7 @@ function renderToday(el,sub,ta){
     ${isToday?`<div class="actions">${classTimeChip(c,m)}${classTimeButtons(c,m)}</div>`:""}
     <div class="tprog"><div class="bar"><i style="width:${list.length?Math.round(done/list.length*100):0}%"></i></div><span class="small"><b>${done} of ${list.length}</b> recorded</span></div>
     ${nx?`<button class="primary qnext" data-trec="${nx.id}">Record next › ${esc(nx.name)}</button>`:list.length?`<div class="banner ok">Everyone is recorded for today.</div>`:""}
-    ${list.length&&isToday&&(typeof canEditCls!=="function"||canEditCls(c.id))?`<button type="button" class="qnext tbud" data-simgo='${JSON.stringify({name:"roll",id:c.id})}'>📋 Quick attendance</button>`:""}
-    ${list.length>=2?`<button type="button" class="qnext tbud" id="tBuddy">👥 Buddy recitation</button>`:""}
+    <div class="tbudrow">${list.length&&isToday&&(typeof canEditCls!=="function"||canEditCls(c.id))?`<button type="button" class="qnext tbud" data-simgo='${JSON.stringify({name:"roll",id:c.id})}'>📋 Quick attendance</button>`:""}${list.length>=2?`<button type="button" class="qnext tbud" id="tBuddy">👥 Buddy recitation</button>`:""}</div>
     <div class="tlist">${list.map(s=>{const e=ses(s.id);return `<div class="trow ${doneToday(s.id)?"done":""}"><button type="button" class="tname" data-tst="${s.id}"><b>${esc(s.name)}${flameChip(s)}</b><span class="small muted">${e?esc(line(e)):esc(planShort(s))}</span></button><span class="tatt">${isToday?attCtl(s,iso(today())):""}</span><button type="button" class="${doneToday(s.id)?"":"primary"} sm" data-trec="${s.id}">${doneToday(s.id)?"Edit":"Record"}</button></div>`}).join("")}</div>
    </div>${isToday&&typeof endSummaryHTML==="function"?endSummaryHTML(c,m,list):""}${alertsPanel(list)}${testsPanel()}${typeof qotdHTML==="function"?qotdHTML(c):""}${challengeCard(c)}`;
   wireBack(el);wireChallenge(el);{const bb=el.querySelector("#tBuddy");if(bb)bb.onclick=()=>go({name:"buddy",cls:c.id})}el.querySelectorAll("[data-tcls]").forEach(b=>b.onclick=()=>go({name:"today",cls:b.dataset.tcls}));
@@ -198,7 +197,7 @@ function starCert(st,c,ym,w){const g=GRD();return `<!doctype html><html><head><m
  <p class="l">for excellent effort in ${esc(c.name)}: ${sgn(w.pts)} points, ${w.days} days attended, ${pagesOf(w.lines)} pages memorized.</p>
  <p class="l">May Allah bless you and make the Quran the light of your heart.</p>
  <div class="f">${esc(g.teacher||teacherName()||"")}</div></div></div></body></html>`}
-function starBanner(){const d=today().getDate();if(d>7||!classes.length)return "";const ym=prevYm();const names=classes.map(c=>{const w=starOf(c.id,ym)[0];return w?`<bdi>${esc(c.name)}</bdi>: <b>${esc(w.st.name)}</b>`:""}).filter(Boolean);if(!names.length)return "";return `<div class="banner ok"><span>★ Stars of ${esc(ymLabel(ym))}</span>: ${names.join(" · ")} <button class="link" data-gostar>See</button></div>`}
+function starBanner(){const d=today().getDate();if(d>7||!classes.length)return "";const ym=prevYm();const cls=view.cls?classes.filter(c=>c.id===view.cls):classes;const names=cls.map(c=>{const w=starOf(c.id,ym)[0];return w?`<bdi>${esc(c.name)}</bdi>: <b>${esc(w.st.name)}</b>`:""}).filter(Boolean);if(!names.length)return "";const more=names.length-3;return `<div class="banner ok"><span>★ Stars of ${esc(ymLabel(ym))}</span>: ${names.slice(0,3).join(" · ")}${more>0?` <span class="muted">+${more}</span>`:""} <button class="link" data-gostar>See</button></div>`}
 
 // ---------- reports + settings hubs ----------
 function renderReports(el,sub){sub.textContent="Reports";

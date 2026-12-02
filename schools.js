@@ -59,7 +59,9 @@ function hoursPanel(){if(!schoolOn()||isSupervisor())return "";const d=iso(today
     return `<div class="hrow" data-ht="${t.id}"><b>${esc(t.name)}</b>
       <label>Started<input type="time" data-hs value="${esc(h.start||"")}"></label><label>Finished<input type="time" data-he value="${esc(h.end||"")}"></label>
       <span class="hact">${!h.start?`<button class="primary sm" data-hnow="start">▶ Start now</button>`:!h.end?`<button class="primary sm" data-hnow="end">■ Finish now</button>`:`<span class="chip ok">${hTxt(m)}</span>`}</span></div>`};
-  return `<div class="panel hpanel"><div class="head"><h3>${isAdminV()&&!(list.length===1&&me&&list[0].id===me.id)?"Teacher hours today":"My hours today"}</h3><span class="small muted">Counted in the teacher report</span></div>${list.map(row).join("")}<span class="small muted" id="hMsg"></span></div>`}
+  const title=isAdminV()&&!(list.length===1&&me&&list[0].id===me.id)?"Teacher hours today":"My hours today",started=list.filter(t=>(HOURS.find(x=>x.id===t.id+"_"+d)||{}).start).length;
+  if(list.length>1)return `<details class="panel hpanel"><summary><b>${title}</b> <span class="small muted">${started} / ${list.length}</span></summary><p class="small muted">Counted in the teacher report</p>${list.map(row).join("")}<span class="small muted" id="hMsg"></span></details>`;
+  return `<div class="panel hpanel"><div class="head"><h3>${title}</h3><span class="small muted">Counted in the teacher report</span></div>${list.map(row).join("")}<span class="small muted" id="hMsg"></span></div>`}
 function wireHours(el){const d=iso(today()),msg=el.querySelector("#hMsg");
   el.querySelectorAll(".hrow[data-ht]").forEach(r=>{const tid=r.dataset.ht;const sv=async p=>{try{await saveHours(tid,d,p);busy=false;render(true)}catch(_){if(msg)msg.textContent="Not saved. Try again."}};
     r.querySelectorAll("input").forEach(i=>{i.addEventListener("focus",()=>busy=true);i.onchange=()=>sv(i.hasAttribute("data-hs")?{start:i.value}:{end:i.value})});

@@ -96,9 +96,9 @@ function simJuzAyat(j){const a=wordAyah(MUS.p[JUZ_START[j-1]-1]),b=j<30?wordAyah
 function simJuzPairs(st,j){const [a,b]=simJuzAyat(j),known=simKnownNow(st),M=simMap(),out=[];
   for(let g=a;g<b;g++)for(const x of M.get(g)||[])if(x.o[0]===g&&x.m.some(y=>known[y]&&(y<a||y>=b)))out.push(x);return out}
 function simJuzHTML(st,j){if(!j)return "";const L=simJuzPairs(st,j);if(!L.length)return "";const n=L.length;
-  return `<div class="qsim" id="simJuz"><b>${simT(`Review before the test: ${n} similar ${n===1?"verse":"verses"}`,`راجع قبل الاختبار: آيات متشابهة ${toAr(n)}`)}</b> <span class="small muted">${simT(`between juz ${j} and the rest of the hifz`,`بين الجزء ${toAr(j)} وباقي الحفظ`)}</span>
+  return `<details class="qsim" id="simJuz"><summary><b>${simT(`Review before the test: ${n} similar ${n===1?"verse":"verses"}`,`راجع قبل الاختبار: آيات متشابهة ${toAr(n)}`)}</b> <span class="small muted">${simT(`between juz ${j} and the rest of the hifz`,`بين الجزء ${toAr(j)} وباقي الحفظ`)}</span></summary>
    ${L.slice(0,5).map(x=>`<div class="simrr"><span><bdi>${simLab(x.o)}</bdi></span><span class="small muted">↔ <bdi>${simLab(x.m)}</bdi></span></div>`).join("")}${n>5?`<p class="small muted">${simT(`and ${n-5} more`,`و${toAr(n-5)} غيرها`)}</p>`:""}
-   <div class="actions"><button type="button" class="sm" data-simgo='${JSON.stringify({name:"mushaf",id:st.id,page:pageOfWord(MUS.a[L[0].o[0]])})}'>${simT("Review in the mushaf","راجعها في المصحف")}</button><button type="button" class="sm primary" data-simgo='${JSON.stringify({name:"simprac",id:st.id,juz:j})}'>${simT("Practise them","تدريب عليها")}</button></div></div>`}
+   <div class="actions"><button type="button" class="sm" data-simgo='${JSON.stringify({name:"mushaf",id:st.id,page:pageOfWord(MUS.a[L[0].o[0]])})}'>${simT("Review in the mushaf","راجعها في المصحف")}</button><button type="button" class="sm primary" data-simgo='${JSON.stringify({name:"simprac",id:st.id,juz:j})}'>${simT("Practise them","تدريب عليها")}</button></div></details>`}
 
 // ----- 3. practice: the start of an ayah, pick how it goes on (his mix-ups first, then the other look-alikes he knows). Not saved. -----
 let SIMQ=null;

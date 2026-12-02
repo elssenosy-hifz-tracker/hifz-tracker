@@ -436,7 +436,7 @@ function renderStudent(el,sub,st){
   </div>
   <div class="panel">
     <div class="head"><h3>Recent sessions</h3><button class="link" id="histBtn2">Full history</button></div>
-    <div class="log">${s.mine.length?s.mine.slice(0,3).map(evRow).join(""):'<p class="muted">Nothing recorded yet. Tap "Record session" to add the first one.</p>'}</div>
+    <div class="log">${s.mine.length?s.mine.slice(0,1).map(evRow).join(""):'<p class="muted">Nothing recorded yet. Tap "Record session" to add the first one.</p>'}</div>
   </div>
   ${sFold("sugg","Amount suggestion",suggPanel(st))}${sFold("week7","Last 7 days",week7HTML(st))}${sFold("streak","Streak",streakPanel(st))}${sFold("ksplit","Kinds of mistakes",kindSplitHTML(st))}${sFold("strength","Surah strength",strengthPanel(st))}${sFold("pmap","Page map",pageMapHTML(st))}${st.archived?"":sFold("remind","Daily reminders at home",remindHTML(st))}${typeof coveragePanel==="function"?sFold("cover","Coverage",coveragePanel(st)):""}${sFold("heart","Quran heart",heartPanel(st))}${sFold("goal","Goal",goalPanel(st))}${sFold("progress","Progress",progressPanel(st))}${sFold("journey","Journey",journeyPanel(st))}${sFold("tajweed","Tajweed",tjStudentPanel(st))}${sFold("cert","Certificates",certPanel(st))}${sFold("points","Points",pointsPanel(st))}
   ${sFold("book","Mistakes to fix",`<div id="bookWrap">${errorBookPanel(st)}</div>`,/data-|class="bk/.test(errorBookPanel(st)))}`;
@@ -873,7 +873,7 @@ function renderClasses(el,sub){
   ${backBtn("All students",{name:"list"})}
   <div class="panel">
     <h3>Classes</h3>
-    <div class="clslist">${classes.length?classes.map(c=>{const n=allStudents.filter(s=>s.cls===c.id).length;return `
+    <div class="clslist">${classes.length?classes.map(c=>{const n=allStudents.filter(s=>s.cls===c.id).length;return `<details class="clsd"${classes.length<=2?" open":""}><summary><b>${esc(c.name)}</b> <span class="small muted">${(c.days||[]).map(d=>`<span>${DAY_NAMES[d]}</span>`).join(" ")}${c.time?` · <bdi>${esc(c.time)}</bdi>`:""} · <span>${n} ${n===1?"student":"students"}</span></span></summary>
       <form class="clsform" data-id="${c.id}">
         <div class="clsrow"><input class="cname" value="${esc(c.name)}" aria-label="Class name" required><label class="inl">Starts<input class="ctime" type="time" value="${esc(c.time||"")}"></label><label class="inl">Ends<input class="cend" type="time" value="${esc(c.end||"")}"></label><span class="small muted">${n} ${n===1?"student":"students"}</span></div>
         <p class="small muted lbl">Class days</p>${dayBoxes(c.days,"d_"+c.id)}
@@ -884,7 +884,7 @@ function renderClasses(el,sub){
         ${n?`<label class="chk"><input type="checkbox" class="creadall"> Also set this reading now for the ${n} ${n===1?"student":"students"} in this class</label>`:""}
         <div class="actions"><button type="submit">Save</button><button type="button" data-open="1">Open class log</button><span class="small muted cmsg"></span></div>
         ${groupDelBox(c)}
-      </form>`}).join(""):'<p class="muted">No classes yet. Add the first one below.</p>'}</div>
+      </form></details>`}).join(""):'<p class="muted">No classes yet. Add the first one below.</p>'}</div>
     <p class="note">To move a student to another class, open the student and tap "More". "Delete group" under a class moves its students to another class first, then deletes it.</p>
   </div>
   <form class="panel" id="newCls"><label>New class<input id="c_name" placeholder="e.g. Girls' class" required></label>
