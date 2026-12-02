@@ -60,8 +60,8 @@ function quickSession(el,f,st,c){
     <button type="button" class="link sm" id="qNone">No new hifz today</button></div>
    <div class="qcard" id="qRC"><div class="qh">3 · Review <span class="n">tap a surah not read</span></div>
     <div class="qtype">${[["near","Near"],["far","Far"],["both","Near and far"]].map(([k,l])=>`<button type="button" class="qt" data-qrt="${k}">${l}</button>`).join("")}</div>
-    <div id="qSmart"></div><div class="qchips" id="qChips"></div><button type="button" class="qxt" data-qx="qRC">✎ Mistakes and details</button><button type="button" class="sm qmh1 qx" id="qMusR">📖 Open review in mushaf, tap the mistakes</button>
     <p class="small muted" id="qRhint">Tap Near, Far or Near and far when the student has reviewed.</p>
+    <div id="qSmart"></div><div class="qchips" id="qChips"></div><button type="button" class="qxt" data-qx="qRC">✎ Mistakes and details</button><button type="button" class="sm qmh1 qx" id="qMusR">📖 Open review in mushaf, tap the mistakes</button>
     <div class="qadd"><button type="button" class="sm" id="qRadd">＋ Add surah</button><div class="qstop" id="qRaddF" hidden><select id="qRaS">${errSurahs(st).map(x=>`<option value="${x}">${SURAH_NAMES[x]}</option>`).join("")}</select> ayah <input type="number" id="qRa1" min="1" inputmode="numeric" aria-label="From ayah"> to <input type="number" id="qRa2" min="1" inputmode="numeric" aria-label="To ayah"> <button type="button" class="primary sm" id="qRaOk">Add</button></div></div>
     <div class="qx qxb"><div class="qkinds" id="qRm"></div></div>
     <div class="qgr" id="qRg"></div>
@@ -100,6 +100,7 @@ function quickSession(el,f,st,c){
   const setAtt=k=>{q.att=k;const r=f.querySelector(`input[name=att][value="${k}"]`);if(r){r.checked=true;r.dispatchEvent(new Event("change"))}draw()};
   box.addEventListener("click",e=>{const b=e.target.closest("[data-qnrw]");if(!b)return;const s=f.querySelector("#s_nrwhy");if(s){s.value=b.dataset.qnrw;busy=true;draw()}});
   // review is not counted until the teacher marks it: a tap on Near / Far / both, a surah, a mistake counter or Add surah
+  box.querySelector("#qSmart").addEventListener("toggle",e=>{if(e.target.matches&&e.target.matches(".qsmart"))window.__qsOpen=e.target.open},true);
   box.querySelector("#qRC").addEventListener("click",e=>{if(e.target.closest("#qRnr,[data-qx]"))return;if(e.target.closest("button")&&!q.rv&&rt.value!=="nr")q.rv=true},true);
   {const sub=f.onsubmit;f.onsubmit=ev=>{if(!q.rv&&rt.value!=="nr"&&["present","late"].includes(q.att))rt.value="none";return sub.call(f,ev)}}
   const draw=()=>{

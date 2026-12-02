@@ -93,7 +93,7 @@ function smartReview(st,exclude){return keepOrder(()=>{useOrder(st);const fr=sur
   return out.sort((a,b)=>b.score-a.score).slice(0,6)})}
 const LV_DOT={few:"#c9d3cf",bad:"var(--bad,#b3342b)",weak:"#c8860b",good:"#7fb069",strong:"#2e7d4f",stale:"#9aa5a3"};
 function smartBox(all,rows){const has=new Set(rows.map(r=>r.s)),list=all.filter(x=>!has.has(x.s)).slice(0,3);if(!list.length)return "";
-  return `<div class="qsmart"><div class="qh2">Suggested to add today <span class="sbadge">SMART</span></div>${list.map(x=>`<div class="qsr"><span><b><i class="ldot" style="background:${LV_DOT[x.lv]}"></i>${esc(SURAH_NAMES[x.s])}</b><small>${esc(x.why)}</small></span><button type="button" class="sm" data-qsa="${x.s}">＋ Add</button></div>`).join("")}<p class="small muted">Weak surahs come back sooner, strong ones wait longer.</p></div>`}
+  return `<details class="qsmart"${window.__qsOpen?" open":""}><summary class="qh2">Suggested to add today <span class="sbadge">${list.length}</span></summary>${list.map(x=>`<div class="qsr"><span><b><i class="ldot" style="background:${LV_DOT[x.lv]}"></i>${esc(SURAH_NAMES[x.s])}</b><small>${esc(x.why)}</small></span><button type="button" class="sm" data-qsa="${x.s}">＋ Add</button></div>`).join("")}<p class="small muted">Weak surahs come back sooner, strong ones wait longer.</p></details>`}
 
 // ===== 6. surah strength list on the student page =====
 function strengthPanel(st){return keepOrder(()=>{const fr=surahFrac(st),S=surahStrength(st),rows=[];
